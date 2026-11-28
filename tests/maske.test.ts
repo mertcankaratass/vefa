@@ -1,6 +1,6 @@
 // Sahibi: Akif (C: Yapay zekâ + içerik)
 import { describe, expect, it } from "vitest";
-import { geriCevir, geriCevirDerin, maskele } from "../lib/maske";
+import { geriCevir, geriCevirDerin, maskele, metniTemizle } from "../lib/maske";
 
 describe("maskele", () => {
   it("'Ad Hanım' ve 'Ad Bey' kalıbını [KİŞİ_n] yapar", () => {
@@ -70,6 +70,44 @@ describe("maskele", () => {
 
   it("isim yoksa boş harita döner ve metin aynı kalır", () => {
     expect(maskele("")).toEqual({ yeni: "", harita: new Map() });
+  });
+});
+
+describe("kişisel numaralar", () => {
+  it.each([
+    ["TC kimlik numarası 12345678901.", "TC kimlik numarası [TC_NO]."],
+    ["IBAN: TR12 3456 7890 1234 5678 9012 34", "IBAN: [IBAN]"],
+    ["IBAN TR123456789012345678901234 olan hesap", "IBAN [IBAN] olan hesap"],
+    ["Telefonu 0532 123 45 67, ara.", "Telefonu [TELEFON], ara."],
+    ["+90 532 123 45 67", "[TELEFON]"],
+    ["05321234567", "[TELEFON]"],
+    ["Mail: ayse.kaya@ornek.com yazdı.", "Mail: [E_POSTA] yazdı."],
+  ])("%s", (girdi, beklenen) => {
+    const { yeni, harita } = maskele(girdi);
+    expect(yeni).toBe(beklenen);
+    expect(harita.size).toBe(0); // geri çevrilmez
+  });
+
+  it.each(["20.11.2026'da vefat etti.", "22 yıldır çalışıyordu.", "Daire 2.500.000 TL değerinde.", "Saat 14:30'da."])(
+    "tarih, yıl ve tutarlara dokunmaz: %s",
+    (metin) => {
+      expect(maskele(metin).yeni).toBe(metin);
+    },
+  );
+});
+
+describe("metniTemizle", () => {
+  it("bozuk Türkçe karakterleri düzeltir (komut satırından gelen istek)", () => {
+    expect(metniTemizle("Belediyede iÅŸÃ§iydi, dÃ¼kkanÄ± yoktu.")).toBe("Belediyede işçiydi, dükkanı yoktu.");
+  });
+
+  it("ayrışık Unicode'u (NFD) birleştirir ve görünmez karakterleri siler", () => {
+    const nfd = "işçi​"; // "işçi" iki parçalı + sıfır genişlikli boşluk
+    expect(metniTemizle(nfd)).toBe("işçi");
+  });
+
+  it("temiz metne dokunmaz", () => {
+    expect(metniTemizle("Annem Almanya'da.")).toBe("Annem Almanya'da.");
   });
 });
 

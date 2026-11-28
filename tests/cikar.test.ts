@@ -243,6 +243,12 @@ describe("doğrulama ve dönüştürme ayrıntıları", () => {
     );
   });
 
+  it("gelecekteki tarih vefat tarihi sayılmaz, eksik alan olur", () => {
+    const { cevaplar, eksikAlanlar } = donustur({ vefatEden: "babam", vefatTarihi: "2099-01-01" });
+    expect(cevaplar.vefatTarihi).toBeUndefined();
+    expect(eksikAlanlar).toContain("vefatTarihi");
+  });
+
   it("açık tarih geçer, borç türü söylenmemişse ihtiyaç kredisi sayılır", () => {
     const { cevaplar } = donustur({
       vefatEden: "babam",
