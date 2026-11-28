@@ -417,6 +417,42 @@ export function cevaplaraDonustur(m: ModelCikti): Basari | { hata: string } {
   return { cevaplar: c, eksikAlanlar: [...eksik] };
 }
 
+// ── Metinde açıkça geçen çalışma durumu modeli ezer ─────────────────────────
+
+// Model zaman zaman "belediyede işçiydi" metninden "memur" çıkarıyor (belediye → kamu çağrışımı).
+// Metinde tek bir kategori açıkça yazıyorsa kod onu kullanır; birden fazlası geçiyorsa
+// (ör. "işçi emeklisi") modelin cevabına dokunulmaz. Bağ-Kur emeklisi gibi esnaf + emekli → emekli.
+const CALISMA_KELIMELERI: Record<(typeof CALISMA)[number], RegExp | null> = {
+  isci: /(?<!\p{L})(işçi|isci|taşeron)/u,
+  memur: /(?<!\p{L})(memur|kadrolu devlet|devlet memuru)/u,
+  esnaf: /(?<!\p{L})(esnaf|bağ-?kur|dükkan|dükkân|kendi işi)/u,
+  emekli: /(?<!\p{L})emekli/u,
+  calismiyor: null,
+};
+
+export function calismaDurumunuDuzelt(m: ModelCikti, metin: string): ModelCikti {
+  const kucuk = metin.toLocaleLowerCase("tr-TR");
+  const bulunan = (Object.keys(CALISMA_KELIMELERI) as (typeof CALISMA)[number][]).filter((k) => {
+    const kalip = CALISMA_KELIMELERI[k];
+    return kalip !== null && kalip.test(kucuk);
+  });
+  let kesin: ModelCikti["calisma"] | null = null;
+  if (bulunan.length === 1) kesin = bulunan[0];
+  else if (bulunan.length === 2 && bulunan.includes("emekli") && bulunan.includes("esnaf")) kesin = "emekli";
+  return kesin && kesin !== m.calisma ? { ...m, calisma: kesin } : m;
+}
+
+// Model "anneannem notere gidemez" cümlesini zaman zaman kaçırıyor; bu alan vekalet adımını
+// belirlediği için metinde açıkça geçiyorsa kod karar verir. Yurt dışı öncelikli (konsolosluk).
+const YURT_DISI = /(yurt ?dışı|almanya|hollanda|belçika|fransa|avusturya|isviçre|ingiltere|amerika|abd|kanada|avustralya|rusya|azerbaycan|katar|dubai)/u;
+const YURT_ICI = /(gidemez|gelemez|gidemiyor|gelemiyor|yatalak|yürüyemiyor|evden çıkamıyor|hastanede yatıyor)/u;
+
+export function gelemeyeniDuzelt(m: ModelCikti, metin: string): ModelCikti {
+  const kucuk = metin.toLocaleLowerCase("tr-TR");
+  const kesin = YURT_DISI.test(kucuk) ? "yurt_disi" : YURT_ICI.test(kucuk) ? "yurt_ici" : null;
+  return kesin && kesin !== m.gelemeyenMirasci ? { ...m, gelemeyenMirasci: kesin } : m;
+}
+
 // ── Akış: maskele → model → doğrula → dönüştür ─────────────────────────────
 
 type LlmFn = (mesajlar: LlmMesaj[], secenek?: LlmSecenek) => Promise<string>;
@@ -455,5 +491,5 @@ export async function hikayedenCikar(metin: string, llm: LlmFn = llmCagir): Prom
 
   const cikti = modelCiktisiniDogrula(jsonAyikla(ham));
   if (!cikti) return { hata: "model_gecersiz" };
-  return cevaplaraDonustur(cikti);
+  return cevaplaraDonustur(gelemeyeniDuzelt(calismaDurumunuDuzelt(cikti, yeni), yeni));
 }

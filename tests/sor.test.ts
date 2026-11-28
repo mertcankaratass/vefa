@@ -103,6 +103,40 @@ describe("istegiDogrula", () => {
   });
 });
 
+describe("REDDI_MIRAS: model çağrılmaz", () => {
+  it("cevap teyitli metinden kurulur, karar yorumu yok, avukata yönlendirir", async () => {
+    let cagrildi = false;
+    const sonuc = await adimSorusunuCevapla(
+      { ...KAYA_ISTEK, adimKodu: "REDDI_MIRAS", soru: "Mirası reddetmeli miyiz?" },
+      async () => {
+        cagrildi = true;
+        return "reddetmek zorunlu değildir";
+      },
+    );
+    expect(cagrildi).toBe(false);
+    if (!("cevap" in sonuc)) throw new Error("hata döndü");
+    expect(sonuc.cevap).toContain("ölümü ve mirasçı olduğunuzu öğrendiğiniz günden");
+    expect(sonuc.cevap).toContain("son yerleşim yerindeki sulh hukuk mahkemesi");
+    expect(sonuc.cevap).toContain("avukatla birlikte");
+    expect(sonuc.cevap).not.toContain("zorunlu değil");
+  });
+
+  it("diğer adımlarda model çağrılır", async () => {
+    let cagrildi = false;
+    await adimSorusunuCevapla(KAYA_ISTEK, async () => {
+      cagrildi = true;
+      return "Tamam.";
+    });
+    expect(cagrildi).toBe(true);
+  });
+
+  it("talimat süreyi yorumlamayı ve karar vermeyi yasaklar", () => {
+    const t = talimat(KAYA_ISTEK);
+    expect(t).toContain("sürenin ne zaman başladığını kendin yorumlama");
+    expect(t).toContain("karar ya da tavsiye verme");
+  });
+});
+
 describe("adimSorusunuCevapla (sahte modelle)", () => {
   it("cevaptaki yer tutucuları isimlere geri çevirir", async () => {
     const sonuc = await adimSorusunuCevapla(
