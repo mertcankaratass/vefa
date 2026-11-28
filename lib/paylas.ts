@@ -3,6 +3,7 @@
 
 import type { AdimKodu, AdimMetni, ListeSonucu } from "./tipler";
 import { kesirYaz } from "./tipler";
+import { kalanGunMetni } from "./sure";
 
 export type PaylasSecenekleri = { baslik: string; tamamlananlar: Set<string> };
 
@@ -23,7 +24,7 @@ export function whatsappMetni(
   for (const a of sonuc.adimlar) {
     const baslik = metinler[a.kod]?.baslik ?? a.kod;
     if (s.tamamlananlar.has(a.kod)) satirlar.push(`✅ ${baslik}`);
-    else if (a.kalanGun !== null) satirlar.push(`⚠️ ${baslik} – ${a.kalanGun} gün kaldı`);
+    else if (a.kalanGun !== null) satirlar.push(`⚠️ ${baslik} – ${kalanGunMetni(a.kalanGun)}`);
     else if (a.kritik) satirlar.push(`⭐ ${baslik}`);
     else satirlar.push(`☐ ${baslik}`);
   }

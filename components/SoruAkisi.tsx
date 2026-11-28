@@ -113,10 +113,10 @@ export function SoruAkisi({ onBitti, onVazgec }: { onBitti: (c: Cevaplar) => voi
     },
     {
       soru:
-        f.yakinlik === "kardes" ? "Sizinle birlikte kaç kardeşi var?"
-        : f.yakinlik === "yegen" ? "Sizin anne ya da babanız dışında kaç kardeşi var?"
-        : "Kaç kardeşi var?",
-      aciklama: "Vefat etmiş kardeşleri de sayın.",
+        f.yakinlik === "kardes" ? "Sizinle birlikte hayatta kaç kardeşi var?"
+        : f.yakinlik === "yegen" ? "Sizin anne ya da babanız dışında hayatta kaç kardeşi var?"
+        : "Hayatta kaç kardeşi var?",
+      aciklama: "Vefat etmiş ama çocuğu olan bir kardeşi varsa mirasçılar değişebilir; bunu noter mirasçılık belgesinde netleştirir.",
       gorunur: (x) => x.yakinlik === "kardes" || x.yakinlik === "yegen" || (x.cocukSayisi === 0 && x.yakinlik !== "cocuk" && x.yakinlik !== "torun"),
       icerik: sayilar("kardesSayisi", f.yakinlik === "kardes" ? 1 : 0),
     },
