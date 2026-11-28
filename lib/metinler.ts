@@ -13,6 +13,13 @@
 //   (TBK 504), noterin daire dışında işlem yapması (Noterlik Kanunu 83), işçinin
 //   kıdem tazminatının kanuni mirasçılara ödenmesi (1475 s. İş Kanunu 14).
 //   Kaynak: TMK; Dural / Öz, Türk Özel Hukuku Cilt IV: Miras Hukuku.
+//
+// Mali müşavir teyidi alınanlar (28.11.2026):
+//   Veraset beyannamesi süresi, yeri, kapsamı, istisna, taksit (7338 s. VİVK m. 1, 4, 9, 10, 17, 19);
+//   ilişik kesme; cenaze ödeneği (5510 m. 37); dul aylığı ve zamanaşımı (5510 m. 35, 97);
+//   yetim aylığı (5510 m. 34); anne-babaya aylık (5510 m. 34/1-d); işçinin son maaşı, izin
+//   ücreti ve ölüm ödemesi (4857 m. 32, 59; TBK m. 440); BES (4632 s. Kanun).
+//   Teyit edilemeyen: memur ölüm yardımı / emekli ikramiyesi işleyişi (ISVEREN_MEMUR).
 
 import type { AdimKodu, AdimMetni } from "./tipler";
 
@@ -84,20 +91,23 @@ export const METINLER: Record<AdimKodu, AdimMetni> = {
   ISVEREN_ISCI: {
     baslik: "İşverene başvurun: tazminat ve son maaş",
     aciklama:
-      "İşçi olarak çalışan biri vefat ettiğinde kıdem tazminatı, son maaşı ve kullanılmamış " +
-      "yıllık izin ücreti yasal mirasçılara ödenir. Aileler bu hakları çoğu zaman bilmiyor.", // Kıdem: 1475 s. İş K. 14 (teyitli). İzin ücreti: TEYIT
+      "İşçi olarak çalışan biri vefat ettiğinde kıdem tazminatı, ödenmemiş maaşı, kullanılmamış " +
+      "yıllık izin ücreti ve hak ettiği diğer alacaklar (ör. fazla mesai) yasal mirasçılara ödenir. " +
+      "Aileler bu hakları çoğu zaman bilmiyor.", // 1475 s. İş K. 14; 4857 m. 32, 59 (teyitli)
     nereye: "İşverenin insan kaynakları birimi",
     neGotur: ["Mirasçılık belgesi", "Mirasçıların kimlikleri", "Mirasçıların IBAN bilgileri"],
     online: false,
-    ipucu: "Toplu iş sözleşmesinde ayrıca ölüm yardımı olabilir. Sendikaya da sormanızı öneririz.",
+    ipucu:
+      "Şartları varsa eşe ve ergin olmayan çocuklara ayrıca bir ya da iki aylık ücret tutarında ölüm " +
+      "ödemesi yapılır. Toplu iş sözleşmesinde ölüm yardımı da olabilir; sendikaya da sorun.", // TBK m. 440 (teyitli)
   },
 
   ISVEREN_MEMUR: {
     baslik: "Kuruma başvurun: ölüm yardımı ve ikramiye",
     aciklama:
-      "Memur olarak çalışan biri vefat ettiğinde ölüm yardımı ve emekli ikramiyesi işlemleri " +
-      "çalıştığı kurum üzerinden yürür.", // TEYIT: memur ölüm yardımı ve ikramiye işleyişi
-    nereye: "Kurumun personel (insan kaynakları) birimi",
+      "Memur olarak çalışan biri vefat ettiğinde ölüm yardımı çalıştığı kurum üzerinden yürür. " +
+      "Ölüm aylığı ve emekli ikramiyesi için SGK'ya da başvurmanız gerekebilir.", // TEYIT: mali müşavir bu maddeyi teyit edemedi (657 m. 208, 5510)
+    nereye: "Kurumun personel (insan kaynakları) birimi ve SGK",
     neGotur: ["Mirasçılık belgesi", "Mirasçıların kimlikleri", "Mirasçıların IBAN bilgileri"],
     online: false,
   },
@@ -131,30 +141,36 @@ export const METINLER: Record<AdimKodu, AdimMetni> = {
   CENAZE_ODENEGI: {
     baslik: "Cenaze ödeneğine başvurun",
     aciklama:
-      "Sigortalı çalışan ya da emekli biri vefat ettiğinde SGK cenaze ödeneği öder. " +
-      "Kendiliğinden ödenmez, başvuru yapmanız gerekir.", // TEYIT: başvuru şartı ve hak sahipleri
+      "Emekli aylığı alan, adına en az 360 gün prim bildirilmiş ya da iş kazası veya meslek " +
+      "hastalığı nedeniyle vefat eden biri için SGK cenaze ödeneği öder. Kendiliğinden ödenmez, " +
+      "başvuru yapmanız gerekir. Ödenek sırasıyla eşe, çocuklara, anne-babaya ve kardeşlere " +
+      "ödenir; cenaze masrafını üstlenen başka biri de masrafları belgeleyerek başvurabilir.", // 5510 m. 37 (teyitli)
     nereye: "SGK il müdürlüğü ya da sosyal güvenlik merkezi",
     neGotur: ["Kimlik", "Cenaze masraflarını gösteren belge (varsa)", "IBAN"],
     online: false,
+    ipucu: "2026 yılı için 4/a ve 4/b sigortalılarda tutar 6.398 TL.", // mali müşavir teyidi; her yıl güncellenir
   },
 
   DUL_AYLIGI: {
     baslik: "Dul aylığına başvurun",
     aciklama:
-      "Hayattaki eşe ölüm aylığı bağlanabilir. Bu aylık siz başvurmadıkça bağlanmaz, " +
+      "Şartları sağlayan eşe ölüm aylığı bağlanabilir. Bu aylık siz başvurmadıkça bağlanmaz, " +
       "bu yüzden listenin unutulmaması gereken adımlarından biri.",
     nereye: "e-Devlet ya da SGK sosyal güvenlik merkezi",
     neGotur: ["Eşin kimliği", "IBAN"],
     online: true,
     link: E_DEVLET,
-    ipucu: "Aylık, başvurunun ardından bağlandığı için erken başvurmak iyi olur.", // TEYIT: aylığın başvuruyu izleyen aybaşından başlaması
+    ipucu:
+      "Aylık genel olarak ölümü izleyen aybaşından başlar. Geç başvuru geçmiş hakları hemen " +
+      "kaybettirmez ama 5 yıllık zamanaşımı var; yine de erken başvurmak en iyisi.", // 5510 m. 35, 97 (teyitli)
   },
 
   YETIM_AYLIGI: {
     baslik: "Yetim aylığına başvurun",
     aciklama:
-      "18 yaşından küçük ya da okumaya devam eden çocuklara aylık bağlanabilir. " + // TEYIT: yaş ve öğrenim şartları
-      "Bu aylık da başvuru yapılmadıkça bağlanmaz.",
+      "Vefat edenin çocuklarına yetim aylığı bağlanabilir. Genel yaş sınırı 18; lisede okuyorsa " +
+      "20, yükseköğrenimde 25. Kız çocuklarında ve engelli (malul) çocuklarda şartlar farklıdır. " +
+      "Bu aylık da başvuru yapılmadıkça bağlanmaz.", // 5510 m. 34 (teyitli)
     nereye: "e-Devlet ya da SGK sosyal güvenlik merkezi",
     neGotur: ["Çocuğun kimliği", "Okuyorsa öğrenci belgesi", "IBAN"],
     online: true,
@@ -164,11 +180,13 @@ export const METINLER: Record<AdimKodu, AdimMetni> = {
   ANNE_BABA_AYLIGI: {
     baslik: "Anne-babaya aylık bağlanabilir mi, öğrenin",
     aciklama:
-      "Eşi ve çocuğu olmayan birinin anne ya da babasına, geliri belli bir sınırın altındaysa " +
-      "ölüm aylığı bağlanabilir. Şartları kişiye göre değiştiği için SGK'ya sormanız gerekir.", // TEYIT: gelir sınırı ve diğer şartlar
+      "Vefat edenin anne ya da babasına ölüm aylığı bağlanabilir. Bunun için genel olarak " +
+      "gelirinin net asgari ücretin altında olması ve kendi sigortalılığından aylık almaması " +
+      "gerekir. Şartlar kişiye göre değiştiği için SGK'ya sormanız gerekir.", // 5510 m. 34/1-d (teyitli)
     nereye: "SGK sosyal güvenlik merkezi",
     neGotur: ["Anne ya da babanın kimliği", "IBAN"],
     online: false,
+    ipucu: "Eş ve çocuklar varsa onlardan artan pay olmalıdır; 65 yaşını dolduranlar için bu şartta istisna vardır.", // teyitli
   },
 
   HAYAT_SIGORTASI: {
@@ -185,11 +203,12 @@ export const METINLER: Record<AdimKodu, AdimMetni> = {
   BES: {
     baslik: "Bireysel emeklilik (BES) birikimini sorun",
     aciklama:
-      "Vefat edenin bireysel emeklilik birikimi varsa, lehtarlara ya da mirasçılara ödenir.", // TEYIT: lehtar / mirasçı ayrımı, devlet katkısının durumu
+      "Vefat edenin bireysel emeklilik birikimi, devlet katkısının tamamıyla birlikte, önce " +
+      "sözleşmede adı yazan lehtara, lehtar yoksa yasal mirasçılara ödenir.", // 4632 s. Kanun (teyitli)
     nereye: "Emeklilik şirketi",
     neGotur: ["Ölüm belgesi", "Mirasçılık belgesi", "IBAN"],
     online: false,
-    ipucu: "Hangi şirkette olduğunu bilmiyorsanız e-Devlet'te BES bilgilerine bakılabilir.", // TEYIT: mirasçının bu sorguyu yapabilmesi
+    ipucu: "Hangi şirkette sözleşmesi olduğunu bilmiyorsanız e-Devlet'ten ya da BES Mobil'den sorgulayabilirsiniz.", // teyitli
   },
 
   ABONELIK_DEVIR: {
@@ -228,13 +247,18 @@ export const METINLER: Record<AdimKodu, AdimMetni> = {
   VERASET_BEYANNAMESI: {
     baslik: "Veraset ve intikal vergisi beyannamesi verin",
     aciklama:
-      "Mirasa kalan ev, araç, hisse ve banka hesapları vergi dairesine bildirilir. " +
-      "Türkiye'de yaşayan mirasçılar için süre, vefattan itibaren 4 aydır. " + // TEYIT: VİVK md. 9
-      "Yurt dışında yaşayan bir mirasçı için süre farklıdır (6 ay olabilir).", // TEYIT
-    nereye: "Vefat edenin bağlı olduğu vergi dairesi", // TEYIT: yetkili vergi dairesi ve internetten verilebilmesi
+      "Mirasa kalan ev, arsa, araç, banka hesapları, nakit, hisse senetleri ve şirket payları " +
+      "vergi dairesine bildirilir. Vefat Türkiye'de olduysa, Türkiye'de yaşayan mirasçılar için " +
+      "süre vefattan itibaren 4 ay, yurt dışında yaşayan mirasçılar için 6 aydır. Miras istisna " +
+      "tutarının altında kalsa bile beyanname verilir; hiç malvarlığı yoksa verilmez.", // 7338 s. VİVK m. 1, 4, 9, 10 (teyitli)
+    nereye: "Vefat edenin son ikametgâhının bağlı olduğu vergi dairesi (elden, posta ya da GİB internet vergi dairesi)", // teyitli
     neGotur: ["Mirasçılık belgesi", "Varlıkların listesi (tapu, ruhsat, banka dökümleri)"],
-    online: false,
-    ipucu: "Vergi çıkıp çıkmayacağı mirasçılara göre değişir. Bir mali müşavirle hesaplamanızı öneririz.",
+    online: true,
+    link: "https://ivd.gib.gov.tr",
+    ipucu:
+      "Eş ve çocuklar için istisna var; anne, baba ve kardeşler bu istisnadan yararlanamaz, vergi " +
+      "çıkabilir. Vergi çıkarsa 3 yılda 6 eşit taksitle (her yıl Mayıs ve Kasım) ödenir. Kesin tutar " +
+      "için bir mali müşavirle görüşün.", // VİVK m. 4, 19 (teyitli)
   },
 
   // ━━ SONRA (ilişik kesme yazısından sonra) ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -242,12 +266,13 @@ export const METINLER: Record<AdimKodu, AdimMetni> = {
   ILISIK_KESME: {
     baslik: "Vergi dairesinden ilişik kesme yazısı alın",
     aciklama:
-      "Bankalar, aracı kurumlar ve tapu, mirası aktarmadan önce genellikle vergi dairesinden " +
-      "bu yazıyı ister. Yazı, beyanname verildikten sonra alınır.",
+      "Banka hesapları ve hisse senetleri mirasçılara aktarılmadan önce vergi dairesinden bu " +
+      "yazı alınır. Beyanname vermek tek başına yetmez: vergi dairesi beyannameyi değerlendirir, " +
+      "vergi çıkarsa ilgili mala ya da paya düşen verginin ödenmesi gerekir.", // VİVK m. 17, 19 (teyitli)
     nereye: "Beyannameyi verdiğiniz vergi dairesi",
     neGotur: ["Beyanname", "Mirasçılık belgesi", "Kimlik"],
     online: false,
-    ipucu: "Küçük tutarlarda bankalar yazı istemeyebilir; bankanıza sorun.", // TEYIT: tutar istisnası
+    ipucu: "Tapu ve araç satışı ya da devri için de verginin ödenmiş ve ilişiğin kesilmiş olması gerekir.", // teyitli
   },
 
   BANKA_PARA: {
@@ -273,12 +298,13 @@ export const METINLER: Record<AdimKodu, AdimMetni> = {
   TAPU: {
     baslik: "Tapuyu mirasçılar adına geçirin",
     aciklama:
-      "Ev ya da arsa, mirasçılar adına paylarıyla tescil edilir. İsterseniz sonrasında " +
-      "satış ya da paylaşma işlemleri yapılabilir.",
+      "Ev ya da arsa, mirasçılar adına paylarıyla tescil edilir (intikal). Bu tescil için ilişik " +
+      "kesme yazısı gerekmez; ama sonrasında satış ya da devir yapılacaksa verginin ödenmiş ve " +
+      "ilişiğin kesilmiş olması gerekir.", // VİVK m. 17, 19 (teyitli)
     nereye: "Tapu müdürlüğü (Web Tapu üzerinden randevu alınır)", // TEYIT: randevu sisteminin güncel adı
     neGotur: [
       "Mirasçılık belgesi",
-      "İlişik kesme yazısı",
+      "Satış ya da devir yapılacaksa ilişik kesme yazısı",
       "Mirasçıların kimlikleri",
       "Vekil gidiyorsa taşınmaz için özel yetkili vekaletname", // TBK 504 (teyitli)
     ],
@@ -288,8 +314,8 @@ export const METINLER: Record<AdimKodu, AdimMetni> = {
   ARAC: {
     baslik: "Aracı devredin ya da satın",
     aciklama:
-      "Araç mirasçılar adına tescil edilir ya da satılır. Trafik sigortası ve kaskoyu da " +
-      "güncellemeyi unutmayın.",
+      "Araç mirasçılar adına tescil edilir ya da satılır. Satış ya da devirde verginin ödenmiş ve " +
+      "ilişiğin kesilmiş olması gerekir. Trafik sigortası ve kaskoyu da güncellemeyi unutmayın.", // teyitli
     nereye: "Noter",
     neGotur: ["Mirasçılık belgesi", "Ruhsat", "Mirasçıların kimlikleri", "Varsa vekaletname"],
     online: false,
