@@ -125,6 +125,21 @@ describe("geriCevir", () => {
     );
   });
 
+  it.each([
+    "Listenizde KİŞİ_1 ve KİŞİ_2 1/2'şer görünüyor.", // canlı testte görülen
+    "Listenizde [KİŞİ_1] ve [KİŞİ_2] 1/2'şer görünüyor.",
+    "Listenizde KISI_1 ve Kişi_2 1/2'şer görünüyor.",
+    "Listenizde [KİŞİ 1] ve [ KİŞİ_2 ] 1/2'şer görünüyor.",
+  ])("model yer tutucuyu farklı yazsa da geri çevrilir: %s", (cevap) => {
+    const harita = new Map([["[KİŞİ_1]", "Fatma"], ["[KİŞİ_2]", "Ayten"]]);
+    expect(geriCevir(cevap, harita)).toBe("Listenizde Fatma ve Ayten 1/2'şer görünüyor.");
+  });
+
+  it("'kişi' kelimesi ve bilinmeyen numara bozulmaz", () => {
+    const harita = new Map([["[KİŞİ_1]", "Fatma"]]);
+    expect(geriCevir("Bu kişi KİŞİ_7 değil, kişiye özel.", harita)).toBe("Bu kişi KİŞİ_7 değil, kişiye özel.");
+  });
+
   it("geriCevirDerin JSON içindeki bütün metinleri çevirir, asıl nesneyi değiştirmez", () => {
     const { harita } = maskele("Ayten Hanım, Fatma Hanım");
     const json = {
