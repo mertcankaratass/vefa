@@ -1,0 +1,75 @@
+// Sahibi: Akif (C: Yapay zekâ + içerik)
+// Dil modeline gitmeden önce metindeki olası isimleri yer tutucuyla değiştirir
+// (VEFA_PROJE.md 12.5). Asıl koruma isim istememek; bu ek bir güvenlik katmanı.
+//
+// Bilerek DAR tutuldu: yalnızca "Ad Hanım" ve "Ad Bey" kalıbı maskelenir.
+// Cümle ortasındaki her büyük harfli kelimeyi maskelemek "20 Kasım'da", "Almanya'da",
+// "Bağ-Kur" gibi ifadeleri de bozar ve vefatTarihi, gelemeyenMirasci, calismaDurumu
+// alanları boşa düşer.
+//
+// Bilinen sınırlar (dürüstçe):
+//   - Unvansız isim ("Ayten'le konuştum") maskelenmez.
+//   - İki isimli birinde yalnızca unvandan önceki isim maskelenir
+//     ("Ayşe Nur Hanım" → "Ayşe [KİŞİ_1]").
+//
+// Harita yalnızca o isteğin süresince bellekte durur; hiçbir yere yazılmaz, loglanmaz.
+
+// Unvanın ardından gelebilecek ekler (kesme işaretsiz yazılışlar için):
+// "Mehmet Beyin", "Ayten Hanıma", "Kaya Beyden". Listede olmayan bir devam
+// ("Beyoğlu", "Beyaz") eşleşmez; böylece yer ve soyadları bozulmaz.
+const UNVAN_EKLERI = "ın|in|un|ün|a|e|ı|i|u|ü|la|le|da|de|dan|den";
+
+// \b kullanılmıyor: JavaScript'te \b yalnızca ASCII harfleri tanır, "Çiğdem", "Ömer",
+// "Şükrü", "İsmail", "Ümit" gibi isimlerde çalışmaz. Bunun yerine Unicode harf sınırı.
+// Regex literal yerine RegExp: tsconfig hedefi ES2017 ve TypeScript bu sözdizimini
+// (lookbehind, \p{...}) o hedefte kabul etmiyor; Node çalışma anında destekliyor.
+const ISIM_KALIBI = String.raw`(?<!\p{L})\p{Lu}\p{Ll}+\s+(?:Hanım|Bey)(?=(?:${UNVAN_EKLERI})?(?!\p{L}))`;
+const YER_TUTUCU_KALIBI = String.raw`\[KİŞİ_\d+\]`;
+
+/** Yer tutucu → asıl ifade (ör. "[KİŞİ_1]" → "Ayten Hanım"). */
+export type MaskeHaritasi = Map<string, string>;
+
+export type MaskeSonucu = { yeni: string; harita: MaskeHaritasi };
+
+/**
+ * "Ad Hanım" / "Ad Bey" kalıplarını [KİŞİ_n] ile değiştirir.
+ * Aynı ifade her geçtiğinde aynı yer tutucuyu alır.
+ */
+export function maskele(metin: string): MaskeSonucu {
+  const harita: MaskeHaritasi = new Map();
+  const tersHarita = new Map<string, string>(); // asıl ifade → yer tutucu
+  const yeni = metin.replace(new RegExp(ISIM_KALIBI, "gu"), (tam) => {
+    // "Ayten  Hanım" ile "Ayten Hanım" aynı kişi sayılsın.
+    const anahtar = tam.replace(/\s+/g, " ");
+    let yerTutucu = tersHarita.get(anahtar);
+    if (!yerTutucu) {
+      yerTutucu = `[KİŞİ_${harita.size + 1}]`;
+      tersHarita.set(anahtar, yerTutucu);
+      harita.set(yerTutucu, anahtar);
+    }
+    return yerTutucu;
+  });
+  return { yeni, harita };
+}
+
+/** Metindeki yer tutucuları asıl ifadelere geri çevirir. Bilinmeyen yer tutucu olduğu gibi kalır. */
+export function geriCevir(metin: string, harita: MaskeHaritasi): string {
+  if (harita.size === 0) return metin;
+  return metin.replace(new RegExp(YER_TUTUCU_KALIBI, "gu"), (yt) => harita.get(yt) ?? yt);
+}
+
+/**
+ * Bir değerin (dil modelinden gelen JSON gibi) içindeki bütün metinlerde yer tutucuları
+ * geri çevirir. Nesne ve diziler kopyalanır; asıl değer değişmez.
+ */
+export function geriCevirDerin<T>(deger: T, harita: MaskeHaritasi): T {
+  if (harita.size === 0) return deger;
+  if (typeof deger === "string") return geriCevir(deger, harita) as T;
+  if (Array.isArray(deger)) return deger.map((d) => geriCevirDerin(d, harita)) as T;
+  if (deger !== null && typeof deger === "object") {
+    const kopya: Record<string, unknown> = {};
+    for (const [anahtar, d] of Object.entries(deger)) kopya[anahtar] = geriCevirDerin(d, harita);
+    return kopya as T;
+  }
+  return deger;
+}

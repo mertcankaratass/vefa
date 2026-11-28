@@ -164,7 +164,8 @@ export const SENARYOLAR: Senaryo[] = [KAYA, KAYA_AYTEN_VEFAT, ESNAF, EMEKLI, UZA
 export const KAYA_HIKAYE =
   "Dayım geçen hafta kalp krizinden vefat etti. Anneannemle beraber kendi dairesinde yaşıyordu. " +
   "Belediyede işçiydi, 22 yıldır çalışıyordu. Arabası var, bankada da hisseleri vardı. " +
-  "Dedem yıllar önce vefat etti. Annem dayımın tek kardeşi.";
+  "Dedem yıllar önce vefat etti. Annem dayımın tek kardeşi. Anneannem 78 yaşında, notere gidemez.";
+// Son cümle: gelemeyenMirasci "yurt_ici" metinden çıkabilsin (KAYA_CEVAPLAR ile örtüşür; üç kişinin onayıyla eklendi).
 
 // ── Ekranlar için sahte liste ────────────────────────────────────
 // Mahmut'un gerçek listeOlustur fonksiyonu hazır olana kadar ekranlar bunu gösterir.

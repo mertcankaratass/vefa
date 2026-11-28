@@ -1,0 +1,296 @@
+// Sahibi: Akif (C: Yapay zekâ + içerik)
+// /api/cikar: modelin ara formatı → Cevaplar. Model çağrılmaz; sahte model cevaplarıyla test edilir.
+import { describe, expect, it } from "vitest";
+import { cevaplaraDonustur, hikayedenCikar, modelCiktisiniDogrula } from "../app/api/cikar/cikar";
+import { BOS_FORM, formdanCevaplar } from "../lib/agacKur";
+import { listeOlustur } from "../lib/listeOlustur";
+import { KAYA, KAYA_HIKAYE } from "../lib/ornekler";
+import type { Cevaplar, CikarCevap } from "../lib/tipler";
+import { LlmHatasi } from "../lib/llm";
+
+// Modelin döndürebileceği ham JSON (varsayılan: her şey bilinmiyor)
+function ham(ek: Record<string, unknown>): Record<string, unknown> {
+  return {
+    es: "bilinmiyor",
+    cocukSayisi: "bilinmiyor",
+    kisiler: [],
+    okuyanVeyaKucukCocuk: "bilinmiyor",
+    calisma: "bilinmiyor",
+    vefatSekli: "bilinmiyor",
+    ev: "bilinmiyor",
+    arac: "bilinmiyor",
+    hisse: "bilinmiyor",
+    bes: "bilinmiyor",
+    borc: { durum: "bilinmiyor", konutKredisi: false, ihtiyacKredisi: false, krediKarti: false },
+    evdeKalanVar: "bilinmiyor",
+    gelemeyenMirasci: "bilinmiyor",
+    vefatTarihi: "bilinmiyor",
+    ...ek,
+  };
+}
+
+function donustur(ek: Record<string, unknown>) {
+  const m = modelCiktisiniDogrula(ham(ek));
+  if (!m) throw new Error("doğrulama başarısız");
+  const s = cevaplaraDonustur(m);
+  if ("hata" in s) throw new Error(s.hata);
+  return s;
+}
+
+// Kaya Dayı hikâyesinden beklenen model çıktısı (akrabalar kullanıcının gözünden)
+const KAYA_MODEL = {
+  vefatEden: "dayim",
+  es: "yok",
+  cocukSayisi: 0,
+  kisiler: [
+    { kim: "anneannem", hayatta: true, sayi: 1 },
+    { kim: "dedem", hayatta: false, sayi: 1 },
+    { kim: "annem", hayatta: true, sayi: 1 },
+  ],
+  okuyanVeyaKucukCocuk: false,
+  calisma: "isci",
+  vefatSekli: "hastalik",
+  ev: true,
+  arac: true,
+  hisse: "evet",
+  bes: "bilinmiyor",
+  evdeKalanVar: true,
+  gelemeyenMirasci: "yurt_ici",
+};
+
+// Ekranın yaptığı gibi: varsayılanlarla birleştir, onay ekranında kullanıcı tarihi ve borcu girer.
+function onaylanmis(c: Partial<Cevaplar>, ek: Partial<Cevaplar> = {}): Cevaplar {
+  return {
+    ...formdanCevaplar(BOS_FORM),
+    ...c,
+    vefatTarihi: "2026-11-20",
+    borclar: { konutKredisi: false, ihtiyacKredisi: false, krediKarti: false, bilinmiyor: false },
+    ...ek,
+  } as Cevaplar;
+}
+
+const DEMO = new Date(2026, 10, 29);
+
+describe("Kaya Dayı", () => {
+  it("akrabalığı kod kurar: anneanne → anne, dede → baba, annem → kardeş, kullanıcı k1-c1", () => {
+    const { cevaplar, eksikAlanlar } = donustur(KAYA_MODEL);
+    expect(cevaplar.es).toEqual({ var: false, hayatta: false });
+    expect(cevaplar.anne).toEqual({ hayatta: true });
+    expect(cevaplar.baba).toEqual({ hayatta: false });
+    expect(cevaplar.cocuklar).toEqual([]);
+    expect(cevaplar.kardesler).toEqual([
+      { id: "k1", hayatta: true, cocuklar: [{ id: "k1-c1", hayatta: true, cocuklar: [] }] },
+    ]);
+    expect(cevaplar.takipEden).toEqual({ kisiId: "k1-c1", yakinlik: "yegen" });
+    expect(cevaplar.calismaDurumu).toBe("isci");
+    expect(cevaplar.varliklar).toEqual({ ev: true, arac: true, hisse: "evet", bes: "bilinmiyor" });
+    expect(cevaplar.evdeKalanVar).toBe(true);
+    expect(cevaplar.gelemeyenMirasci).toBe("yurt_ici");
+    expect(cevaplar.yetimAyligiCocuk).toBe(false);
+    expect(eksikAlanlar.sort()).toEqual(["borclar", "vefatTarihi"]);
+  });
+
+  it("borçtan bahsedilmediyse borclar.bilinmiyor true YAPILMAZ, alan eksik olarak sorulur", () => {
+    const { cevaplar, eksikAlanlar } = donustur(KAYA_MODEL);
+    expect(cevaplar.borclar).toBeUndefined();
+    expect(eksikAlanlar).toContain("borclar");
+  });
+
+  it("onaydan sonra Mahmut'un kurallarıyla slaytlardaki liste çıkar", () => {
+    const { cevaplar } = donustur(KAYA_MODEL);
+    const liste = listeOlustur(onaylanmis(cevaplar), DEMO);
+    expect(liste.mirasciSonucu.durum).toBe("tamam");
+    if (liste.mirasciSonucu.durum !== "tamam") return;
+    expect(liste.mirasciSonucu.mirascilar.map((m) => [m.kisiId, m.pay])).toEqual([
+      ["anne", { pay: 1, payda: 2 }],
+      ["k1", { pay: 1, payda: 2 }],
+    ]);
+    expect(liste.takipEdenMirasciMi).toBe(false);
+    const kodlar = liste.adimlar.map((a) => a.kod);
+    for (const kod of KAYA.beklenen.olmali) expect(kodlar).toContain(kod);
+    for (const kod of KAYA.beklenen.olmamali) expect(kodlar).not.toContain(kod);
+    expect(liste.adimlar.find((a) => a.kod === "REDDI_MIRAS")?.kalanGun).toBe(83);
+    expect(liste.adimlar.find((a) => a.kod === "VERASET_BEYANNAMESI")?.kalanGun).toBe(111);
+  });
+
+  it("canlı değişiklik: Ayten de vefat etmişse Cem (k1-c1) mirasçı olur, vekalet Fatma için kalır", () => {
+    const { cevaplar } = donustur({
+      ...KAYA_MODEL,
+      kisiler: [
+        { kim: "anneannem", hayatta: true },
+        { kim: "dedem", hayatta: false },
+        { kim: "annem", hayatta: false },
+      ],
+    });
+    expect(cevaplar.kardesler?.[0]).toMatchObject({ id: "k1", hayatta: false });
+    const liste = listeOlustur(onaylanmis(cevaplar), DEMO);
+    expect(liste.takipEdenMirasciMi).toBe(true);
+    if (liste.mirasciSonucu.durum !== "tamam") throw new Error("karmasik");
+    expect(liste.mirasciSonucu.mirascilar.map((m) => m.kisiId)).toEqual(["anne", "k1-c1"]);
+    expect(liste.adimlar.map((a) => a.kod)).toContain("VEKALET");
+  });
+});
+
+describe("diğer yakınlıklar", () => {
+  it("çocuk: babam vefat, annem hayatta, bir kardeş → eş hayatta, iki çocuk, kullanıcı c1", () => {
+    const { cevaplar } = donustur({
+      vefatEden: "babam",
+      es: "hayatta",
+      cocukSayisi: 2,
+      kisiler: [{ kim: "annem", hayatta: true }, { kim: "kardesim", hayatta: true }],
+    });
+    expect(cevaplar.es).toEqual({ var: true, hayatta: true });
+    expect(cevaplar.cocuklar?.map((k) => k.id)).toEqual(["c1", "c2"]);
+    expect(cevaplar.takipEden).toEqual({ kisiId: "c1", yakinlik: "cocuk" });
+  });
+
+  it("çocuk: model kardeşleri listelemese de cocukSayisi kadar çocuk açılır", () => {
+    const { cevaplar } = donustur({ vefatEden: "annem", es: "vefat", cocukSayisi: 3 });
+    expect(cevaplar.cocuklar).toHaveLength(3);
+    expect(cevaplar.es).toEqual({ var: true, hayatta: false });
+  });
+
+  it("eş: eşim vefat, iki çocuğum → kullanıcı 'es', iki çocuk", () => {
+    const { cevaplar } = donustur({ vefatEden: "esim", kisiler: [{ kim: "cocugum", hayatta: true, sayi: 2 }] });
+    expect(cevaplar.es).toEqual({ var: true, hayatta: true });
+    expect(cevaplar.cocuklar?.map((k) => k.id)).toEqual(["c1", "c2"]);
+    expect(cevaplar.takipEden).toEqual({ kisiId: "es", yakinlik: "es" });
+  });
+
+  it("kardeş: kullanıcı k1, diğer kardeş k2, annem/babam vefat edenin anne-babası", () => {
+    const { cevaplar } = donustur({
+      vefatEden: "kardesim",
+      es: "yok",
+      cocukSayisi: 0,
+      kisiler: [{ kim: "annem", hayatta: true }, { kim: "babam", hayatta: false }, { kim: "kardesim", hayatta: true }],
+    });
+    expect(cevaplar.kardesler?.map((k) => k.id)).toEqual(["k1", "k2"]);
+    expect(cevaplar.anne).toEqual({ hayatta: true });
+    expect(cevaplar.baba).toEqual({ hayatta: false });
+    expect(cevaplar.takipEden?.kisiId).toBe("k1");
+  });
+
+  it("yeğen (baba tarafı): amcam, babaannem, babam, halam", () => {
+    const { cevaplar } = donustur({
+      vefatEden: "amcam",
+      es: "yok",
+      cocukSayisi: 0,
+      kisiler: [
+        { kim: "babaannem", hayatta: true },
+        { kim: "dedem", hayatta: false },
+        { kim: "babam", hayatta: true },
+        { kim: "halam", hayatta: true },
+        { kim: "anneannem", hayatta: true }, // anne tarafı: vefat edenle ilgisi yok, yok sayılır
+      ],
+    });
+    expect(cevaplar.anne).toEqual({ hayatta: true });
+    expect(cevaplar.kardesler?.map((k) => k.id)).toEqual(["k1", "k2"]);
+    expect(cevaplar.kardesler?.[0].cocuklar.map((k) => k.id)).toEqual(["k1-c1"]);
+    expect(cevaplar.takipEden?.kisiId).toBe("k1-c1");
+  });
+
+  it("torun: dedem vefat, annem hayatta, dayım → kullanıcı c1-c1, taraf annemden anlaşılır", () => {
+    const { cevaplar } = donustur({
+      vefatEden: "dedem",
+      kisiler: [{ kim: "annem", hayatta: true }, { kim: "dayim", hayatta: true }, { kim: "anneannem", hayatta: true }],
+    });
+    expect(cevaplar.cocuklar?.map((k) => k.id)).toEqual(["c1", "c2"]);
+    expect(cevaplar.cocuklar?.[0].cocuklar.map((k) => k.id)).toEqual(["c1-c1"]);
+    expect(cevaplar.es).toEqual({ var: true, hayatta: true });
+    expect(cevaplar.takipEden).toEqual({ kisiId: "c1-c1", yakinlik: "torun" });
+  });
+
+  it("yeğen: ebeveynden hiç söz edilmediyse hayatta varsayılır ama eksik olarak işaretlenir", () => {
+    const { cevaplar, eksikAlanlar } = donustur({ vefatEden: "teyzem" });
+    expect(cevaplar.kardesler?.[0]).toMatchObject({ id: "k1", hayatta: true });
+    expect(eksikAlanlar).toContain("kardesler");
+  });
+
+  it("diğer (gelin, arkadaş): kullanıcı ağaçta değil, kisiId null", () => {
+    const { cevaplar } = donustur({ vefatEden: "diger", es: "hayatta" });
+    expect(cevaplar.takipEden).toEqual({ kisiId: null, yakinlik: "diger" });
+  });
+});
+
+describe("doğrulama ve dönüştürme ayrıntıları", () => {
+  it("nesne değilse ya da vefatEden yoksa null döner", () => {
+    expect(modelCiktisiniDogrula(null)).toBeNull();
+    expect(modelCiktisiniDogrula([])).toBeNull();
+    expect(modelCiktisiniDogrula("metin")).toBeNull();
+    expect(modelCiktisiniDogrula(ham({}))).toBeNull();
+    expect(modelCiktisiniDogrula(ham({ vefatEden: "kuzenim" }))).toBeNull();
+  });
+
+  it("geçersiz değerler 'bilinmiyor'a düşer, eksik alanlara girer", () => {
+    const { cevaplar, eksikAlanlar } = donustur({
+      vefatEden: "babam",
+      calisma: "doktor",
+      vefatSekli: 42,
+      evdeKalanVar: "belki",
+      vefatTarihi: "2026-02-30",
+      kisiler: [{ kim: "komsum", hayatta: true }, "bozuk"],
+    });
+    expect(cevaplar.calismaDurumu).toBeUndefined();
+    expect(cevaplar.vefatTarihi).toBeUndefined();
+    expect(eksikAlanlar).toEqual(
+      expect.arrayContaining(["calismaDurumu", "vefatSekli", "evdeKalanVar", "vefatTarihi", "gelemeyenMirasci"]),
+    );
+  });
+
+  it("açık tarih geçer, borç türü söylenmemişse ihtiyaç kredisi sayılır", () => {
+    const { cevaplar } = donustur({
+      vefatEden: "babam",
+      vefatTarihi: "2026-11-10",
+      borc: { durum: "var", konutKredisi: false, ihtiyacKredisi: false, krediKarti: false },
+    });
+    expect(cevaplar.vefatTarihi).toBe("2026-11-10");
+    expect(cevaplar.borclar).toEqual({ konutKredisi: false, ihtiyacKredisi: true, krediKarti: false, bilinmiyor: false });
+  });
+
+  it("esnaf baba: kredi kartı + işletme kredisi + bilinmeyen borç → borclar.bilinmiyor true", () => {
+    const { cevaplar } = donustur({
+      vefatEden: "babam",
+      borc: { durum: "var", konutKredisi: false, ihtiyacKredisi: true, krediKarti: true, bilinmeyenOlabilir: true },
+    });
+    expect(cevaplar.borclar).toEqual({ konutKredisi: false, ihtiyacKredisi: true, krediKarti: true, bilinmiyor: true });
+  });
+
+  it("hayatta çocuk varsa anne-baba bilinmese de eksik sayılmaz", () => {
+    const { eksikAlanlar } = donustur({ vefatEden: "babam", es: "hayatta", cocukSayisi: 2 });
+    expect(eksikAlanlar).not.toContain("anne");
+    expect(eksikAlanlar).not.toContain("baba");
+  });
+
+  it("vefatEden 'bilinmiyor' ise hata döner (ekran soru akışına düşer)", () => {
+    const m = modelCiktisiniDogrula(ham({ vefatEden: "bilinmiyor" }));
+    expect(m && cevaplaraDonustur(m)).toEqual({ hata: "yakinlik_belirsiz" });
+  });
+});
+
+describe("hikayedenCikar (sahte modelle)", () => {
+  it("modele maskelenmiş metin gider, isim gitmez", async () => {
+    let giden = "";
+    const sahte = async (mesajlar: { role: string; content: string }[]) => {
+      giden = mesajlar.map((m) => m.content).join("\n");
+      return JSON.stringify(ham(KAYA_MODEL));
+    };
+    const sonuc = await hikayedenCikar("Dayım vefat etti. Anneannem Fatma Hanım onunla yaşıyordu.", sahte);
+    expect(giden).toContain("Anneannem [KİŞİ_1] onunla");
+    expect(giden).not.toContain("Fatma");
+    expect("cevaplar" in sonuc).toBe(true);
+  });
+
+  it("```json sarmalını kabul eder", async () => {
+    const sonuc = await hikayedenCikar(KAYA_HIKAYE, async () => "```json\n" + JSON.stringify(ham(KAYA_MODEL)) + "\n```");
+    expect("cevaplar" in sonuc && sonuc.cevaplar.takipEden?.kisiId).toBe("k1-c1");
+  });
+
+  it("bozuk JSON → model_gecersiz, servis hatası → model_ulasilamadi", async () => {
+    expect(await hikayedenCikar(KAYA_HIKAYE, async () => "üzgünüm")).toEqual({ hata: "model_gecersiz" } satisfies CikarCevap);
+    expect(
+      await hikayedenCikar(KAYA_HIKAYE, async () => {
+        throw new LlmHatasi("kota");
+      }),
+    ).toEqual({ hata: "model_ulasilamadi" });
+  });
+});
