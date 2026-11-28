@@ -24,6 +24,19 @@ describe("whatsappMetni", () => {
     expect(metin).toContain("✅ Mirasçılık belgesi alın");
   });
 
+  it("süresi geçmiş adımda eksi gün yazmaz", () => {
+    const m = whatsappMetni(
+      {
+        ...SAHTE_KAYA_SONUCU,
+        adimlar: [{ kod: "REDDI_MIRAS", tur: "gorev", asama: "ilk_3_ay", kritik: false, sonTarih: "2026-01-01", kalanGun: -5 }],
+      },
+      METINLER,
+      { baslik: "B", tamamlananlar: new Set() },
+    );
+    expect(m).toContain("⚠️ Reddi miras gerekiyor mu, karar verin – Süre geçti, bir avukata danışın");
+    expect(m).not.toContain("-5");
+  });
+
   it("mirasçılar karmaşıksa noteri söyler", () => {
     const m = whatsappMetni(
       { ...SAHTE_KAYA_SONUCU, mirasciSonucu: { durum: "karmasik", neden: "x" } },

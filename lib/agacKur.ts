@@ -13,8 +13,9 @@ export type FormCevaplari = {
   cocukSayisi: number;
   anneHayatta: boolean;
   babaHayatta: boolean;
-  // Kardeşler. Kullanıcı kardeşse kendisi de dahil.
-  // Kullanıcı yeğense, kullanıcının anne/babası HARİÇ diğer kardeşler.
+  // Hayattaki kardeşler. Kullanıcı kardeşse kendisi de dahil.
+  // Kullanıcı yeğense, kullanıcının anne/babası HARİÇ diğer hayattaki kardeşler.
+  // (MVP: vefat etmiş ama çocuğu olan kardeşler soru akışında sorulmaz; noter netleştirir.)
   kardesSayisi: number;
   // Yeğen/torun için: kullanıcıyı vefat edene bağlayan anne/baba hayatta mı?
   ebeveynHayatta: boolean;

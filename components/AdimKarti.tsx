@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { format, parseISO } from "date-fns";
 import { tr } from "date-fns/locale";
+import { kalanGunMetni } from "@/lib/sure";
 import type { AdimMetni, ListeAdimi, ListeSonucu, SorCevap } from "@/lib/tipler";
 import { Dugme } from "./ui";
 
@@ -40,7 +41,7 @@ export function AdimKarti({
           </span>
           {acil && !tamam && (
             <span className="rounded-full bg-uyari-acik px-3 py-1 text-sm font-bold text-uyari">
-              {adim.kalanGun} gün kaldı
+              {kalanGunMetni(adim.kalanGun!)}
               {adim.sonTarih && ` · son gün ${format(parseISO(adim.sonTarih), "d MMMM yyyy", { locale: tr })}`}
             </span>
           )}
