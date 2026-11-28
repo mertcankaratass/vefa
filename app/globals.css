@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+/* Sahibi: Mert Can (B: Ekranlar). Renkler sunumla aynı: açık ve sade. */
+:root {
+  --zemin: #fafaf7;
+  --zemin2: #f1f3f0;
+  --kart: #fffefb;
+  --murekkep: #1e2a28;
+  --soluk: #5a6662;
+  --vurgu: #2f6b5e;
+  --vurgu-acik: #e3eeea;
+  --uyari: #9a5418;
+  --uyari-acik: #f6eadb;
+  --cizgi: #dce0da;
+}
+
+@theme inline {
+  --color-zemin: var(--zemin);
+  --color-zemin2: var(--zemin2);
+  --color-kart: var(--kart);
+  --color-murekkep: var(--murekkep);
+  --color-soluk: var(--soluk);
+  --color-vurgu: var(--vurgu);
+  --color-vurgu-acik: var(--vurgu-acik);
+  --color-uyari: var(--uyari);
+  --color-uyari-acik: var(--uyari-acik);
+  --color-cizgi: var(--cizgi);
+  --font-sans: var(--font-public-sans);
+}
+
+body {
+  background: var(--zemin);
+  color: var(--murekkep);
+}
+
+@media print {
+  .yazdirma-gizle {
+    display: none !important;
+  }
+}
