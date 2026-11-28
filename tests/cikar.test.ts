@@ -290,6 +290,11 @@ describe("calismaDurumunuDuzelt", () => {
     expect(calismaDurumunuDuzelt(model("bilinmiyor"), metin).calisma).toBe(beklenen);
   });
 
+  it("'bireysel emeklilik' emekli sayılmaz, işçi düzeltmesi çalışır", () => {
+    const metin = "Dayım belediyede işçiydi, bireysel emeklilik birikimi de vardı.";
+    expect(calismaDurumunuDuzelt(model("memur"), metin).calisma).toBe("isci");
+  });
+
   it("birden fazla kategori geçiyorsa ya da hiç geçmiyorsa modelin cevabına dokunmaz", () => {
     expect(calismaDurumunuDuzelt(model("emekli"), "İşçi emeklisiydi.").calisma).toBe("emekli");
     expect(calismaDurumunuDuzelt(model("memur"), "Belediyede çalışıyordu.").calisma).toBe("memur");
@@ -314,6 +319,25 @@ describe("gelemeyeniDuzelt", () => {
 
   it("metinde ipucu yoksa modelin cevabına dokunmaz", () => {
     expect(gelemeyeniDuzelt(model("yok"), "Babam vefat etti.").gelemeyenMirasci).toBe("yok");
+  });
+
+  // Mert Can'ın bulduğu yanlış eşleşmeler
+  it.each([
+    "Amcam Abdullah Bey'in oğlu da cenazeye geldi.",
+    "Anneannemin gözünde katarakt var ama evde kalıyor.",
+    "Dedem gençken Almanya'da çalışmıştı.",
+    "Babam yıllarca Almanya'da yaşıyordu, sonra döndü.",
+  ])("yurt dışı sayılmaz: %s", (metin) => {
+    expect(gelemeyeniDuzelt(model("yok"), metin).gelemeyenMirasci).toBe("yok");
+  });
+
+  it.each([
+    "Abim Almanya'da.",
+    "Kız kardeşim ABD'de yaşıyor.",
+    "Teyzem şimdi Katar'da çalışıyor.",
+    "Kardeşim yurt dışında, gelemez.",
+  ])("yurt dışı sayılır: %s", (metin) => {
+    expect(gelemeyeniDuzelt(model("yok"), metin).gelemeyenMirasci).toBe("yurt_disi");
   });
 
   it("uçtan uca: model gelemeyeni kaçırsa da Kaya'dan yurt_ici çıkar", async () => {

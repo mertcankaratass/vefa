@@ -426,7 +426,7 @@ const CALISMA_KELIMELERI: Record<(typeof CALISMA)[number], RegExp | null> = {
   isci: /(?<!\p{L})(işçi|isci|taşeron)/u,
   memur: /(?<!\p{L})(memur|kadrolu devlet|devlet memuru)/u,
   esnaf: /(?<!\p{L})(esnaf|bağ-?kur|dükkan|dükkân|kendi işi)/u,
-  emekli: /(?<!\p{L})emekli/u,
+  emekli: /(?<!\p{L})emekli(?!li[kğ])/u, // "bireysel emeklilik", "emekliliğine" sayılmaz
   calismiyor: null,
 };
 
@@ -444,12 +444,25 @@ export function calismaDurumunuDuzelt(m: ModelCikti, metin: string): ModelCikti 
 
 // Model "anneannem notere gidemez" cümlesini zaman zaman kaçırıyor; bu alan vekalet adımını
 // belirlediği için metinde açıkça geçiyorsa kod karar verir. Yurt dışı öncelikli (konsolosluk).
-const YURT_DISI = /(yurt ?dışı|almanya|hollanda|belçika|fransa|avusturya|isviçre|ingiltere|amerika|abd|kanada|avustralya|rusya|azerbaycan|katar|dubai)/u;
-const YURT_ICI = /(gidemez|gelemez|gidemiyor|gelemiyor|yatalak|yürüyemiyor|evden çıkamıyor|hastanede yatıyor)/u;
+//
+// Ülke adı tam kelime olmalı: önünde harf olmamalı, arkasından yalnızca kesme işareti, boşluk,
+// noktalama ya da cümle sonu gelmeli ("Abdullah", "katarakt" eşleşmez; "ABD'de", "Katar'da" eşleşir).
+const ULKE =
+  /(?<!\p{L})(yurt ?dışı\p{L}*|almanya|hollanda|belçika|fransa|avusturya|isviçre|ingiltere|amerika|abd|kanada|avustralya|rusya|azerbaycan|katar|dubai)(?=['’\s.,;:!?)]|$)/u;
+// Geçmişte kalmış bir durumu anlatan cümle yurt dışı sayılmaz ("Dedem gençken Almanya'da çalışmıştı",
+// "Almanya'da yaşıyordu"). Bugün orada olan kişi ise sayılır ("Abim Almanya'da.", "ABD'de yaşıyor").
+// (Genel "-dı/-di" eki bilerek yok: "şimdi" gibi kelimeleri de yakalar.)
+const GECMIS = /(m[ıiuü]şt[ıiuü]|yordu|gençken|eskiden|bir zamanlar|yıllarca|[dt][ae]yd[ıi]|dönd[üu])/u;
+const YURT_ICI = /(?<!\p{L})(gidemez|gelemez|gidemiyor|gelemiyor|yatalak|yürüyemiyor|evden çıkamıyor|hastanede yatıyor)/u;
+
+function cumleler(metin: string): string[] {
+  return metin.split(/[.!?\n]+/).map((c) => c.trim()).filter(Boolean);
+}
 
 export function gelemeyeniDuzelt(m: ModelCikti, metin: string): ModelCikti {
   const kucuk = metin.toLocaleLowerCase("tr-TR");
-  const kesin = YURT_DISI.test(kucuk) ? "yurt_disi" : YURT_ICI.test(kucuk) ? "yurt_ici" : null;
+  const yurtDisi = cumleler(kucuk).some((c) => ULKE.test(c) && !GECMIS.test(c));
+  const kesin = yurtDisi ? "yurt_disi" : YURT_ICI.test(kucuk) ? "yurt_ici" : null;
   return kesin && kesin !== m.gelemeyenMirasci ? { ...m, gelemeyenMirasci: kesin } : m;
 }
 
