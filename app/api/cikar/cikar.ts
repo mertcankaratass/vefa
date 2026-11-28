@@ -584,6 +584,19 @@ export function ebeveyniDuzelt(m: ModelCikti, metin: string): ModelCikti {
   return { ...m, kisiler };
 }
 
+// Evde kalan: model "bilinmiyor" derse metindeki açık ifadeye bakılır (küçük modeller
+// "anneannemle beraber yaşıyordu" cümlesini kaçırabiliyor). Modelin kesin cevabı ezilmez.
+const EVDE_KALAN_VAR = /(\p{L}+(?:yle|yla|le|la) (?:beraber|birlikte) (?:\p{L}+ )*?yaşıyordu|evde (?:kalıyor|yaşıyor)|yaşamaya devam)/u;
+const EVDE_KALAN_YOK = /(evde kimse kal(?:madı|mıyor)|ev(?:i)? (?:şimdi )?boş|(?:şimdi|artık) boş|tek başına yaşıyordu|yalnız yaşıyordu)/u;
+
+export function evdeKalaniDuzelt(m: ModelCikti, metin: string): ModelCikti {
+  if (m.evdeKalanVar !== "bilinmiyor") return m;
+  const kucuk = metin.toLocaleLowerCase("tr-TR");
+  if (EVDE_KALAN_YOK.test(kucuk)) return { ...m, evdeKalanVar: false };
+  if (EVDE_KALAN_VAR.test(kucuk)) return { ...m, evdeKalanVar: true };
+  return m;
+}
+
 // ── Akış: maskele → model → doğrula → dönüştür ─────────────────────────────
 
 type LlmFn = (mesajlar: LlmMesaj[], secenek?: LlmSecenek) => Promise<string>;
@@ -626,7 +639,7 @@ export async function hikayedenCikar(metin: string, llm: LlmFn = llmCagir): Prom
   if (!cikti) return { hata: "model_gecersiz" };
 
   // Metinde açıkça yazan kesin bilgiler modelin cevabını ezer (bkz. her fonksiyonun açıklaması).
-  const duzeltilmis = [calismaDurumunuDuzelt, gelemeyeniDuzelt, cocukSayisiniDuzelt, ebeveyniDuzelt].reduce(
+  const duzeltilmis = [calismaDurumunuDuzelt, gelemeyeniDuzelt, cocukSayisiniDuzelt, ebeveyniDuzelt, evdeKalaniDuzelt].reduce(
     (m, duzelt) => duzelt(m, yeni),
     cikti,
   );

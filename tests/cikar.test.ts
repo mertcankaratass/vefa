@@ -6,6 +6,7 @@ import {
   cevaplaraDonustur,
   cocukSayisiniDuzelt,
   ebeveyniDuzelt,
+  evdeKalaniDuzelt,
   gelemeyeniDuzelt,
   hikayedenCikar,
   modelCiktisiniDogrula,
@@ -487,6 +488,23 @@ describe("ölçüm setinden çıkan düzeltmeler", () => {
     const d = cevaplaraDonustur(duz);
     if ("hata" in d) throw new Error(d.hata);
     expect(d.cevaplar.cocuklar).toHaveLength(3);
+  });
+
+  it.each([
+    [KAYA_HIKAYE, true],
+    ["Annem evde kalıyor.", true],
+    ["Annem evde yaşamaya devam ediyor.", true],
+    ["Amcam kendi evinde tek başına yaşıyordu.", false],
+    ["Annemin bir evi var, şimdi boş.", false],
+    ["Babam vefat etti.", "bilinmiyor"],
+  ])("evde kalan, model bilmiyorsa metinden: %s → %s", (metin, beklenen) => {
+    const m = modelCiktisiniDogrula(ham({ vefatEden: "dayim" }))!;
+    expect(evdeKalaniDuzelt(m, metin as string).evdeKalanVar).toBe(beklenen);
+  });
+
+  it("evde kalan: modelin kesin cevabına dokunulmaz", () => {
+    const m = modelCiktisiniDogrula(ham({ vefatEden: "dayim", evdeKalanVar: false }))!;
+    expect(evdeKalaniDuzelt(m, KAYA_HIKAYE).evdeKalanVar).toBe(false);
   });
 
   it("'ağabeyim', 'kayınbabam' sözlüğe çevrilir", () => {
