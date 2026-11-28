@@ -41,7 +41,7 @@ C'nin işinin bir kısmı kodsuz (metinler, görüşmeler, sunum), bu yüzden Ak
 
 **Node.js:** Projeyi çalıştıracak herkesin bilgisayarında Node.js (LTS) kurulu olmalı. Kurulu değilse ilk iş bu.
 
-**API anahtarı:** Yapay zekâ anahtarını Akif (C) alır, `.env.local` dosyasına koyar ve Vercel ayarlarına ekler. `.env.local` **asla** repoya girmez.
+**API anahtarı:** Ücretsiz yapay zekâ API'si kullanılıyor: **Groq ücretsiz katmanı** (yedek: Gemini ücretsiz katmanı; ayrıntı VEFA_PROJE.md 12.6). Anahtarı Akif (C) alır, `.env.local` dosyasına koyar ve Vercel ayarlarına ekler. `.env.local` **asla** repoya girmez.
 
 ---
 

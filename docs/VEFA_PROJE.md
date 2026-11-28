@@ -526,7 +526,7 @@ Varyasyon: Ayten vefat etmişse → Ayten'in 1/2'si onun çocuklarına
 | Uygulama | **Next.js (App Router) + TypeScript** | Önyüz ve API tek projede |
 | Arayüz | **Tailwind CSS** (+ isteğe bağlı shadcn/ui) | Hızlı ve temiz tasarım |
 | Tarih | **date-fns** | Ay ekleme, kalan gün hesabı |
-| Yapay zekâ | **Hazır dil modeli API'si** (ör. each::labs üzerinden) | Model eğitimi yok |
+| Yapay zekâ | **Groq API, ücretsiz katman** (yedek: Gemini API ücretsiz katmanı) | Model eğitimi yok, ücret yok. Ayrıntı: 12.6 |
 | Saklama | **localStorage** | Veritabanı yok. Cevaplar, isimler ve işaretler kullanıcının tarayıcısında |
 | Test | **Vitest** | Kural testleri |
 | Deploy | **Vercel** | Jüriye canlı link |
@@ -692,7 +692,28 @@ Mirasçı listesi "karmaşık" çıktıysa (kurallar hesaplayamadıysa) bu böl�
    **Testleri:** `"Ayten Hanım evde"` maskelenir. `"20 Kasım'da vefat etti"`, `"Almanya'da yaşıyor"`, `"Bağ-Kur'luydu"`, `"SGK emeklisi"` **değişmeden** kalır.
 3. **Loglama yok.** `api/cikar` ve `api/sor` içinde kullanıcının metni ya da sorusu `console.log` ile yazdırılmaz, hata mesajlarına eklenmez. Vercel logları da bir çeşit saklamadır. Hata olursa sadece hata tipi loglanır (`"cikar: model zaman aşımı"`).
 4. **Veritabanı yok.** Cevaplar ve işaretlenen adımlar kullanıcının tarayıcısında (localStorage) durur.
-5. **Dil modeli sağlayıcısı:** Biz saklamıyoruz, ama sağlayıcının API verisini ne kadar tuttuğu kendi politikasına bağlı. Kullandığınız sağlayıcının API veri politikasını okuyun ve jüriye sadece doğrulanmış olanı söyleyin. "Kimse saklamıyor" demeyin, "biz saklamıyoruz" deyin.
+5. **Dil modeli sağlayıcısı:** Biz saklamıyoruz, ama sağlayıcının API verisini ne kadar tuttuğu kendi politikasına bağlı. Kullandığınız sağlayıcının API veri politikasını okuyun ve jüriye sadece doğrulanmış olanı söyleyin. "Kimse saklamıyor" demeyin, "biz saklamıyoruz" deyin. Seçilen sağlayıcı için bkz. 12.6.
+
+### 12.6 Ücretsiz yapay zekâ API'si
+
+**Karar: Groq API, ücretsiz katman.** Yedek: Gemini API ücretsiz katmanı.
+
+| Seçenek | Ücret | Kullanım sınırı | Veri kullanımı | Karar |
+|---|---|---|---|---|
+| **Groq** | Ücretsiz katman. Sınır aşılırsa para kesilmez, istek reddedilir (429) | Model başına günlük ve dakikalık sınır; hackathon için yeterli | Üçüncü taraf kaynaklara göre girdiler eğitimde kullanılmıyor, varsayılan olarak saklanmıyor, "Zero Data Retention" açılabiliyor | ✅ **Seçildi** |
+| **Gemini** (Google) | Ücretsiz katman | Sınırlar zaman zaman değişiyor, AI Studio'da görünüyor | Google'ın fiyat sayfasına göre ücretsiz katmandaki veri **ürün geliştirmede kullanılabiliyor** | Yedek. Kullanılırsa jüriye söylenmeli |
+| **OpenRouter** (ücretsiz modeller) | Ücretsiz | Kredi almadan günlük çok düşük sınır | Modele göre değişiyor, bazı sağlayıcılar eğitimde kullanıyor; ücretsiz yönlendirici rastgele model seçiyor | ❌ Demo için güvenilmez |
+
+**Akif'in yapacakları:**
+1. console.groq.com'da hesap aç, API anahtarı al. Kredi kartı istenirse dur, haber ver.
+2. **Data Controls** ayarlarında veri saklamayı kapat (Zero Data Retention) ve Groq'un güncel hizmet sözleşmesinden eğitim/saklama maddesini kendin teyit et. Yukarıdaki veri kullanımı bilgileri üçüncü taraf kaynaklardan; jüriye ancak resmi sayfada gördüğünü söyle.
+3. Konsoldaki **Limits** sayfasından seçtiğin modelin günlük sınırına bak.
+4. Türkçeyi iyi anlayan bir model seç ve "Anlatarak başla" için Kaya Dayı hikâyesiyle dene. Türkçe akrabalık ilişkilerini (dayım, anneannem) doğru kuramıyorsa Gemini'yi dene.
+5. Anahtarı `.env.local`'a `LLM_API_KEY` olarak koy, Vercel'de **Settings → Environment Variables**'a da ekle (Vercel projesi Mert Can'ın hesabında, gerekirse ona eklet).
+
+**Ücretsiz katman sınırı demoda dolarsa:** Uygulama yapay zekâsız da çalışır. "Soruları tek tek cevaplayın" yolundan devam edilir, liste aynı çıkar.
+
+**Jüriye cümle:** *"Demo için Groq'un ücretsiz katmanını, veri saklama kapalı olarak kullanıyoruz. Metinde isim istemiyoruz, kendimiz de hiçbir veriyi saklamıyoruz."* (2. adımda teyit edildiyse.)
 
 **Jüri "Veri gizliliği?" diye sorarsa:**
 > *"Hiçbir veriyi saklamıyoruz, veritabanımız yok. Metinde isim istemiyoruz, yazılırsa göndermeden önce maskelemeye çalışıyoruz. İsimleri onay ekranında soruyoruz ve cihazda kalıyorlar. İsteyen yapay zekâyı hiç kullanmadan soruları tek tek cevaplayabilir."*
