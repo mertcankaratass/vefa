@@ -7,6 +7,12 @@
 //
 // // TEYIT yazan her satır avukat / mali müşavir / ilgili kurum teyidi bekliyor
 // (VEFA_PROJE.md bölüm 24). Teyit edilince yorum silinir.
+//
+// Hukukçu teyidi alınanlar (28.11.2026, iki ayrı görüş):
+//   Reddi miras süresi ve mahkemesi (TMK 606/2, 609), vekaletle işlem ve özel yetki
+//   (TBK 504), noterin daire dışında işlem yapması (Noterlik Kanunu 83), işçinin
+//   kıdem tazminatının kanuni mirasçılara ödenmesi (1475 s. İş Kanunu 14).
+//   Kaynak: TMK; Dural / Öz, Türk Özel Hukuku Cilt IV: Miras Hukuku.
 
 import type { AdimKodu, AdimMetni } from "./tipler";
 
@@ -25,19 +31,22 @@ export const METINLER: Record<AdimKodu, AdimMetni> = {
     neGotur: ["Vekalet verenin kimliği", "Vekil olacak kişinin kimlik bilgileri"],
     online: false,
     ipucu:
-      "Notere gidemeyecek kadar yaşlı ya da hasta biri için noter eve gelebilir. " + // TEYIT: noterin ev ziyareti
-      "Yurt dışından vekalet haftalar sürebilir; erken başlamak iyi olur.",
+      "Notere vekaletin hangi işler için olduğunu söyleyin: tapuyu devretmek ya da satmak gibi " +
+      "işlemler için vekaletnamede bu yetkinin açıkça yazması gerekir. Notere gidemeyecek kadar " +
+      "yaşlı ya da hasta biri için noter eve gelebilir. Yurt dışından vekalet haftalar sürebilir.",
   },
 
   MIRASCILIK: {
     baslik: "Mirasçılık belgesi alın",
     aciklama:
       "Banka, tapu, vergi ve işveren işlemlerinin hepsi bu belgeyle başlar. Mirasçılardan biri " +
-      "kimliğiyle herhangi bir notere gidip aynı gün alabilir.", // TEYIT: aynı gün çıkması, vekille alınabilmesi
+      "ya da vekili herhangi bir notere gidip alabilir; belge genellikle aynı gün çıkar.", // TEYIT: aynı gün çıkması
     nereye: "Herhangi bir noter",
-    neGotur: ["Kimlik", "Vefat edenin T.C. kimlik numarası"],
+    neGotur: ["Kimlik", "Vefat edenin T.C. kimlik numarası", "Vekil gidiyorsa vekaletname"],
     online: false,
-    ipucu: "Birkaç onaylı suret isteyin. Banka, tapu ve aracı kurum ayrı ayrı isteyebiliyor.",
+    ipucu:
+      "Birkaç onaylı suret isteyin. Banka, tapu ve aracı kurum ayrı ayrı isteyebiliyor. " +
+      "Vasiyetname varsa paylar değişebilir; bu durumda bir avukata danışın.", // TEYIT: vasiyetname varken noterin belge verip veremeyeceği
   },
 
   RISK: {
@@ -76,7 +85,7 @@ export const METINLER: Record<AdimKodu, AdimMetni> = {
     baslik: "İşverene başvurun: tazminat ve son maaş",
     aciklama:
       "İşçi olarak çalışan biri vefat ettiğinde kıdem tazminatı, son maaşı ve kullanılmamış " +
-      "yıllık izin ücreti yasal mirasçılara ödenir. Aileler bu hakları çoğu zaman bilmiyor.", // TEYIT: kıdem tazminatının mirasçılara ödenmesi
+      "yıllık izin ücreti yasal mirasçılara ödenir. Aileler bu hakları çoğu zaman bilmiyor.", // Kıdem: 1475 s. İş K. 14 (teyitli). İzin ücreti: TEYIT
     nereye: "İşverenin insan kaynakları birimi",
     neGotur: ["Mirasçılık belgesi", "Mirasçıların kimlikleri", "Mirasçıların IBAN bilgileri"],
     online: false,
@@ -109,10 +118,12 @@ export const METINLER: Record<AdimKodu, AdimMetni> = {
     baslik: "Reddi miras gerekiyor mu, karar verin",
     aciklama:
       "Borçlar mirastaki varlıklardan fazlaysa, mirası reddederek borçları üstlenmekten " +
-      "kurtulabilirsiniz. Bunun için süre, ölümü öğrendiğiniz tarihten itibaren 3 aydır. " + // TEYIT: TMK 606, sürenin başlangıcı
-      "Varlıklar borçlardan fazlaysa genelde gerekmez. Kararı bir avukatla birlikte verin.",
-    nereye: "Sulh hukuk mahkemesi",
-    neGotur: ["Dilekçe", "Kimlik", "Ölüm belgesi"],
+      "kurtulabilirsiniz. Süre 3 aydır ve ölümü ve mirasçı olduğunuzu öğrendiğiniz günden " +
+      "başlar; çoğu ailede bu, vefat tarihidir. Mirasçı olduğunuzu daha sonra öğrendiyseniz " +
+      "süre o günden başlar. Varlıklar borçlardan fazlaysa genelde gerekmez. " +
+      "Kararı bir avukatla birlikte verin.", // TMK 606/2 (teyitli)
+    nereye: "Vefat edenin son yerleşim yerindeki sulh hukuk mahkemesi", // TMK 609 (teyitli)
+    neGotur: ["Dilekçe (sözlü beyan da yapılabilir)", "Kimlik", "Ölüm belgesi"],
     online: false,
     ipucu: "Önce Risk Merkezi raporunu görün. Karar vermek için acele etmeyin, ama süreyi de kaçırmayın.",
   },
@@ -265,7 +276,12 @@ export const METINLER: Record<AdimKodu, AdimMetni> = {
       "Ev ya da arsa, mirasçılar adına paylarıyla tescil edilir. İsterseniz sonrasında " +
       "satış ya da paylaşma işlemleri yapılabilir.",
     nereye: "Tapu müdürlüğü (Web Tapu üzerinden randevu alınır)", // TEYIT: randevu sisteminin güncel adı
-    neGotur: ["Mirasçılık belgesi", "İlişik kesme yazısı", "Mirasçıların kimlikleri", "Varsa vekaletname"],
+    neGotur: [
+      "Mirasçılık belgesi",
+      "İlişik kesme yazısı",
+      "Mirasçıların kimlikleri",
+      "Vekil gidiyorsa taşınmaz için özel yetkili vekaletname", // TBK 504 (teyitli)
+    ],
     online: false,
   },
 
