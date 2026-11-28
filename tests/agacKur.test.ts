@@ -1,6 +1,8 @@
 // Sahibi: Mert Can (B: Ekranlar) — soru akışının cevaplarından aile ağacı kurma
 import { describe, expect, it } from "vitest";
-import { BOS_FORM, formdanCevaplar, isimleriUygula, kisiListesi, type FormCevaplari } from "../lib/agacKur";
+import { BOS_FORM, formdanCevaplar, isimleriUygula, kisiListesi, oncedenVefatEtti, type FormCevaplari } from "../lib/agacKur";
+import { mirascilariBul } from "../lib/mirascilar";
+import { KAYA_AYTEN_VEFAT, KAYA_CEVAPLAR } from "../lib/ornekler";
 
 const kayaFormu: FormCevaplari = {
   ...BOS_FORM,
@@ -113,5 +115,23 @@ describe("kisiListesi ve isimleriUygula", () => {
     const c = formdanCevaplar(kayaFormu);
     const sonuc = isimleriUygula(c, { anne: "  " });
     expect(sonuc.anne.ad).toBeUndefined();
+  });
+});
+
+describe("oncedenVefatEtti", () => {
+  it("Kaya: Ayten işaretlenince sonuç Ayten'in önceden vefat ettiği senaryoyla aynı (Cem 1/2)", () => {
+    const yeni = oncedenVefatEtti(KAYA_CEVAPLAR, "k1");
+    expect(mirascilariBul(yeni)).toEqual(mirascilariBul(KAYA_AYTEN_VEFAT.cevaplar));
+    expect(KAYA_CEVAPLAR.kardesler[0].hayatta).toBe(true); // orijinal değişmez
+  });
+
+  it("anne, baba ve eş de işaretlenebilir", () => {
+    expect(oncedenVefatEtti(KAYA_CEVAPLAR, "anne").anne.hayatta).toBe(false);
+    const esli = { ...KAYA_CEVAPLAR, es: { var: true, hayatta: true } };
+    expect(oncedenVefatEtti(esli, "es").es).toEqual({ var: true, hayatta: false });
+  });
+
+  it("bilinmeyen kişi için cevaplar aynen kalır", () => {
+    expect(oncedenVefatEtti(KAYA_CEVAPLAR, "yok")).toEqual(KAYA_CEVAPLAR);
   });
 });
