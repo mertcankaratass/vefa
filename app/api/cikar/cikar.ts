@@ -97,9 +97,10 @@ ALANLAR
    Kullanıcının kendisini ve vefat edeni bu listeye yazma.
    "3 kardeşiz", "iki kardeştik" gibi sayılar kullanıcı DAHİL toplamdır: "babam vefat etti, 3 kardeşiz" → cocukSayisi: 3, kisiler'de kardesim sayi: 2.
 "okuyanVeyaKucukCocuk": Vefat edenin 18 yaşından küçük ya da okuyan çocuğu var mı: true | false | "bilinmiyor".
+   18 yaşından büyük olsa bile lisede ya da üniversitede okuyorsa true ("20 yaşında, üniversitede okuyor" → true). Bu soru VEFAT EDENİN çocuklarıyla ilgili; kullanıcının kendi çocuğu sayılmaz.
 "calisma": isci | memur | esnaf | emekli | calismiyor | bilinmiyor. (Bağ-Kur'lu, dükkân sahibi → esnaf. Kadrolu devlet memuru → memur. Belediyede/fabrikada işçi, SSK'lı çalışan → isci.)
 "vefatSekli": hastalik | is_kazasi | trafik_kazasi | diger | bilinmiyor. (Kalp krizi, kanser → hastalik.)
-"ev", "arac": true | false | "bilinmiyor". ("Kendi dairesinde yaşıyordu", "üzerine kayıtlı ev" → ev: true.)
+"ev", "arac": true | false | "bilinmiyor". "ev" HERHANGİ BİR TAŞINMAZDIR: ev, daire, arsa, tarla, bağ, bahçe, dükkân, işyeri → ev: true. ("Kendi dairesinde yaşıyordu", "üzerine kayıtlı ev", "köyde iki arsası vardı" → ev: true.)
 "hisse", "bes": "evet" | "hayir" | "bilinmiyor". (Hisse senedi, yatırım hesabı → hisse. Bireysel emeklilik → bes.)
 "borc": { "durum": "yok" | "var" | "bilinmiyor", "konutKredisi": bool, "ihtiyacKredisi": bool, "krediKarti": bool, "bilinmeyenOlabilir": bool }.
    Borçtan hiç bahsedilmiyorsa durum "bilinmiyor". İşletme, taşıt, ihtiyaç ya da tüketici kredisi → ihtiyacKredisi. "Bilmediğimiz borçlar da olabilir", "borcu var mı emin değiliz" → bilinmeyenOlabilir: true.
@@ -597,6 +598,15 @@ export function evdeKalaniDuzelt(m: ModelCikti, metin: string): ModelCikti {
   return m;
 }
 
+// Taşınmaz: tapu adımını belirler. Metinde arsa/tarla/tapu gibi açık bir taşınmaz geçiyorsa ev: true.
+// ("dükkân" bilerek yok: kiralık olabilir; onu model ve onay ekranı belirler.)
+const TASINMAZ = /(?<!\p{L})(arsa|arsas[ıi]|tarla|tarlas[ıi]|taşınmaz|gayrimenkul|tapu)/u;
+
+export function tasinmaziDuzelt(m: ModelCikti, metin: string): ModelCikti {
+  if (m.ev === true) return m;
+  return TASINMAZ.test(metin.toLocaleLowerCase("tr-TR")) ? { ...m, ev: true } : m;
+}
+
 // ── Akış: maskele → model → doğrula → dönüştür ─────────────────────────────
 
 type LlmFn = (mesajlar: LlmMesaj[], secenek?: LlmSecenek) => Promise<string>;
@@ -639,7 +649,14 @@ export async function hikayedenCikar(metin: string, llm: LlmFn = llmCagir): Prom
   if (!cikti) return { hata: "model_gecersiz" };
 
   // Metinde açıkça yazan kesin bilgiler modelin cevabını ezer (bkz. her fonksiyonun açıklaması).
-  const duzeltilmis = [calismaDurumunuDuzelt, gelemeyeniDuzelt, cocukSayisiniDuzelt, ebeveyniDuzelt, evdeKalaniDuzelt].reduce(
+  const duzeltilmis = [
+    calismaDurumunuDuzelt,
+    gelemeyeniDuzelt,
+    cocukSayisiniDuzelt,
+    ebeveyniDuzelt,
+    evdeKalaniDuzelt,
+    tasinmaziDuzelt,
+  ].reduce(
     (m, duzelt) => duzelt(m, yeni),
     cikti,
   );

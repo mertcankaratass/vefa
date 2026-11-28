@@ -11,6 +11,8 @@ import {
   hikayedenCikar,
   modelCiktisiniDogrula,
   sozlugeCevir,
+  tasinmaziDuzelt,
+  CIKAR_TALIMATI,
 } from "../app/api/cikar/cikar";
 import { BOS_FORM, formdanCevaplar } from "../lib/agacKur";
 import { listeOlustur } from "../lib/listeOlustur";
@@ -505,6 +507,22 @@ describe("ölçüm setinden çıkan düzeltmeler", () => {
   it("evde kalan: modelin kesin cevabına dokunulmaz", () => {
     const m = modelCiktisiniDogrula(ham({ vefatEden: "dayim", evdeKalanVar: false }))!;
     expect(evdeKalaniDuzelt(m, KAYA_HIKAYE).evdeKalanVar).toBe(false);
+  });
+
+  it.each([
+    ["Köyde iki arsası vardı.", true],
+    ["Babamın tarlası var.", true],
+    ["Tapusu babamın üzerine.", true],
+    ["Kendi dükkanı vardı.", false], // dükkân kiralık olabilir; model karar verir
+    ["Arabası vardı.", false],
+  ])("taşınmaz metinden: %s → ev %s", (metin, beklenen) => {
+    const m = modelCiktisiniDogrula(ham({ vefatEden: "babam", ev: false }))!;
+    expect(tasinmaziDuzelt(m, metin as string).ev).toBe(beklenen);
+  });
+
+  it("talimat: arsa/tarla taşınmazdır, üniversitedeki 20 yaşındaki çocuk yetim aylığına girer", () => {
+    expect(CIKAR_TALIMATI).toContain("köyde iki arsası vardı");
+    expect(CIKAR_TALIMATI).toContain("20 yaşında, üniversitede okuyor");
   });
 
   it("'ağabeyim', 'kayınbabam' sözlüğe çevrilir", () => {
