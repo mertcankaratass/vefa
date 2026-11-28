@@ -48,6 +48,19 @@ export function sorulacakAlanlar(eksikAlanlar: string[]): SorulabilenAlan[] {
   return SORULABILEN_ALANLAR.filter((a) => eksikAlanlar.includes(a));
 }
 
+/**
+ * Yapay zekânın hiç bilgi vermediği ama mirası etkilemediği için sormadığı alanlar.
+ * Ekran bunların varsayılan değerini ("Annesi vefat etmiş", "Kardeşi yok") gerçek bir bilgi
+ * gibi özette göstermez.
+ */
+export function bilinmeyenAlanlar(kismi: Partial<Cevaplar>, eksikAlanlar: string[]): string[] {
+  const b: string[] = [];
+  for (const alan of ["es", "anne", "baba"] as const) if (kismi[alan] === undefined) b.push(alan);
+  const hayattaCocukVar = (kismi.cocuklar ?? []).some((k) => k.hayatta);
+  if (hayattaCocukVar && (kismi.kardesler ?? []).length === 0) b.push("kardesler");
+  return b.filter((a) => !eksikAlanlar.includes(a));
+}
+
 // Her sorulan alan, EksikCevaplar'daki hangi cevap(lar)la tamamlanır?
 const GEREKEN: Record<SorulabilenAlan, (keyof EksikCevaplar)[]> = {
   vefatTarihi: ["vefatTarihi"],

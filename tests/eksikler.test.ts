@@ -1,11 +1,31 @@
 // Sahibi: Mert Can (B: Ekranlar) — onay ekranında eksik alanların cevaplarını ağaca işleme
 import { describe, expect, it } from "vitest";
-import { eksikleriUygula, sorulacakAlanlar, tumuCevaplandiMi } from "../lib/eksikler";
+import { bilinmeyenAlanlar, eksikleriUygula, sorulacakAlanlar, tumuCevaplandiMi } from "../lib/eksikler";
 import { KAYA_CEVAPLAR } from "../lib/ornekler";
 
 describe("sorulacakAlanlar", () => {
   it("bilinen alanları sırayla döndürür, bilinmeyenleri atlar", () => {
     expect(sorulacakAlanlar(["borclar", "xyz", "vefatTarihi", "es"])).toEqual(["vefatTarihi", "es", "borclar"]);
+  });
+});
+
+describe("bilinmeyenAlanlar", () => {
+  it("yapay zekânın hiç döndürmediği eş, anne, baba bilinmeyen sayılır", () => {
+    expect(bilinmeyenAlanlar({ cocuklar: [], kardesler: [] }, [])).toEqual(expect.arrayContaining(["es", "anne", "baba"]));
+  });
+
+  it("döndürülen alanlar bilinmeyen sayılmaz", () => {
+    const b = bilinmeyenAlanlar({ es: { var: true, hayatta: true }, anne: { hayatta: true }, baba: { hayatta: false }, cocuklar: [], kardesler: [{ id: "k1", hayatta: true, cocuklar: [] }] }, []);
+    expect(b).toEqual([]);
+  });
+
+  it("hayatta çocuk varken boş kardeş listesi bilgi sayılmaz", () => {
+    const b = bilinmeyenAlanlar({ es: { var: true, hayatta: true }, anne: { hayatta: true }, baba: { hayatta: true }, cocuklar: [{ id: "c1", hayatta: true, cocuklar: [] }], kardesler: [] }, []);
+    expect(b).toEqual(["kardesler"]);
+  });
+
+  it("zaten sorulacak (eksik) alanları tekrar döndürmez", () => {
+    expect(bilinmeyenAlanlar({ cocuklar: [], kardesler: [] }, ["es"])).not.toContain("es");
   });
 });
 

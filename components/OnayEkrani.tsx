@@ -55,11 +55,14 @@ const SAYILAR: [number, string][] = [0, 1, 2, 3, 4, 5, 6].map((n) => [n, String(
 export function OnayEkrani({
   cevaplar,
   eksikAlanlar,
+  gizliAlanlar = [],
   onOnay,
   onDuzelt,
 }: {
   cevaplar: Cevaplar;
   eksikAlanlar: string[];
+  // Yapay zekânın hiç bilgi vermediği ve sorulmayan alanlar: özette gösterilmez (lib/eksikler.ts)
+  gizliAlanlar?: string[];
   onOnay: (c: Cevaplar) => void;
   onDuzelt: () => void;
 }) {
@@ -70,7 +73,7 @@ export function OnayEkrani({
 
   const guncel = eksikleriUygula(cevaplar, e);
   const cevaplanmamis = new Set(sorulacak.filter((a) => !tumuCevaplandiMi([a], e)));
-  const ozet = ozetSatirlari(guncel, cevaplanmamis);
+  const ozet = ozetSatirlari(guncel, new Set([...cevaplanmamis, ...gizliAlanlar]));
   const hazir = !!e.vefatTarihi && cevaplanmamis.size === 0;
 
   const yakinlik = cevaplar.takipEden.yakinlik;
