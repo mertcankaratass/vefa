@@ -25,13 +25,14 @@ const VEFAT_EDEN = [
   "babam", "annem", "esim", "kardesim",
   "dayim", "teyzem", "amcam", "halam",
   "dedem", "anneannem", "babaannem",
+  "kayinpederim", "kayinvalidem", // kullanıcı gelin ya da damat (ağaçta değil)
   "diger", "bilinmiyor",
 ] as const;
 type VefatEden = (typeof VEFAT_EDEN)[number];
 
 // Metinde geçen diğer akrabalar, KULLANICININ gözünden.
 const KIM = [
-  "annem", "babam", "kardesim", "cocugum",
+  "annem", "babam", "esim", "kardesim", "cocugum",
   "anneannem", "babaannem", "dedem",
   "dayim", "teyzem", "amcam", "halam", "yengem_veya_enistem",
   "kayinvalidem", "kayinpederim", "esimin_kardesi",
@@ -52,7 +53,8 @@ export type ModelCikti = {
   vefatEden: VefatEden;
   es: (typeof ES_DURUMU)[number] | B;
   cocukSayisi: number | B; // vefat edenin hayattaki çocukları (kullanıcı çocuğuysa kendisi dahil)
-  kisiler: { kim: Kim; hayatta: Uclu; sayi: number }[];
+  // cocukSayisi: vefat etmiş bir kardeşin/çocuğun hayattaki çocukları (halefiyet: payı onlara geçer)
+  kisiler: { kim: Kim; hayatta: Uclu; sayi: number; cocukSayisi: number }[];
   okuyanVeyaKucukCocuk: Uclu;
   calisma: (typeof CALISMA)[number] | B;
   vefatSekli: (typeof VEFAT_SEKLI)[number] | B;
@@ -85,13 +87,15 @@ TEMEL KURALLAR
 - Metindeki [KİŞİ_1] gibi yer tutucular isimdir; olduğu gibi bırak, isim tahmin etme, çıktıya isim yazma.
 
 ALANLAR
-"vefatEden": Kullanıcı vefat edene ne diyor? Şunlardan biri: babam, annem, esim, kardesim, dayim, teyzem, amcam, halam, dedem, anneannem, babaannem, diger, bilinmiyor.
+"vefatEden": Kullanıcı vefat edene ne diyor? Şunlardan biri: babam, annem, esim, kardesim, dayim, teyzem, amcam, halam, dedem, anneannem, babaannem, kayinpederim, kayinvalidem, diger, bilinmiyor.
 "es": Vefat edenin eşi: "hayatta" | "vefat" | "yok" (hiç evlenmedi, bekâr, boşandı) | "bilinmiyor". Kullanıcı vefat edenin eşiyse "hayatta".
 "cocukSayisi": Vefat edenin hayattaki çocuk sayısı (kullanıcı onun çocuğuysa kendisi DAHİL) ya da "bilinmiyor". "Çocuğu yoktu" → 0.
-"kisiler": Metinde geçen DİĞER akrabalar, kullanıcının gözünden. Her biri { "kim", "hayatta", "sayi" }.
-   "kim" şunlardan biri: annem, babam, kardesim, cocugum, anneannem, babaannem, dedem, dayim, teyzem, amcam, halam, yengem_veya_enistem, kayinvalidem, kayinpederim, esimin_kardesi.
+"kisiler": Metinde geçen DİĞER akrabalar, kullanıcının gözünden. Her biri { "kim", "hayatta", "sayi", "cocukSayisi" }.
+   "kim" şunlardan biri: annem, babam, esim, kardesim, cocugum, anneannem, babaannem, dedem, dayim, teyzem, amcam, halam, yengem_veya_enistem, kayinvalidem, kayinpederim, esimin_kardesi.
    "hayatta": true | false | "bilinmiyor".   "sayi": kaç kişi (varsayılan 1; "iki kardeşim" → 2).
+   "cocukSayisi": YALNIZCA vefat etmiş bir kişinin hayattaki çocuk sayısı ("ablam da vefat etti, onun iki kızı var" → kardesim, hayatta: false, cocukSayisi: 2). Bilinmiyorsa 0.
    Kullanıcının kendisini ve vefat edeni bu listeye yazma.
+   "3 kardeşiz", "iki kardeştik" gibi sayılar kullanıcı DAHİL toplamdır: "babam vefat etti, 3 kardeşiz" → cocukSayisi: 3, kisiler'de kardesim sayi: 2.
 "okuyanVeyaKucukCocuk": Vefat edenin 18 yaşından küçük ya da okuyan çocuğu var mı: true | false | "bilinmiyor".
 "calisma": isci | memur | esnaf | emekli | calismiyor | bilinmiyor. (Bağ-Kur'lu, dükkân sahibi → esnaf. Kadrolu devlet memuru → memur. Belediyede/fabrikada işçi, SSK'lı çalışan → isci.)
 "vefatSekli": hastalik | is_kazasi | trafik_kazasi | diger | bilinmiyor. (Kalp krizi, kanser → hastalik.)
@@ -101,7 +105,7 @@ ALANLAR
    Borçtan hiç bahsedilmiyorsa durum "bilinmiyor". İşletme, taşıt, ihtiyaç ya da tüketici kredisi → ihtiyacKredisi. "Bilmediğimiz borçlar da olabilir", "borcu var mı emin değiliz" → bilinmeyenOlabilir: true.
 "evdeKalanVar": Vefat edenin evinde yaşamaya devam eden biri var mı: true | false | "bilinmiyor".
 "gelemeyenMirasci": İşlemlere (notere, bankaya) gelemeyecek bir yakın var mı: "yok" | "yurt_ici" (yaşlı, hasta, yatalak, gidemez) | "yurt_disi" | "bilinmiyor".
-   Metinde vefat edenin herhangi bir yakını (eş, çocuk, kardeş, anne, baba) yurt dışında yaşıyorsa ("abim Almanya'da", "kardeşim Hollanda'da yaşıyor") MUTLAKA "yurt_disi" yaz.
+   Metinde vefat edenin herhangi bir yakını (eş, çocuk, kardeş, anne, baba) yurt dışında yaşıyorsa ("abim Almanya'da", "kardeşim Hollanda'da yaşıyor") MUTLAKA "yurt_disi" yaz. "Hepimiz buradayız", "hepimiz İstanbul'dayız" → "yok".
 "vefatTarihi": Metinde AÇIK bir tarih varsa "YYYY-MM-DD" (yıl yoksa "bilinmiyor"). "Geçen hafta", "dün" gibi göreli ifadelerde "bilinmiyor".
 
 ÖRNEK 1
@@ -110,12 +114,35 @@ JSON: {"vefatEden":"babam","es":"hayatta","cocukSayisi":2,"kisiler":[{"kim":"ann
 
 ÖRNEK 2
 Metin: "Amcam 3 Mart 2026'da trafik kazasında öldü. Hiç evlenmemişti. Babaannem hayatta ama yatalak, dedemi yıllar önce kaybettik. Babam ve halam onun kardeşleri; halam Almanya'da yaşıyor."
-JSON: {"vefatEden":"amcam","es":"yok","cocukSayisi":0,"kisiler":[{"kim":"babaannem","hayatta":true,"sayi":1},{"kim":"dedem","hayatta":false,"sayi":1},{"kim":"babam","hayatta":true,"sayi":1},{"kim":"halam","hayatta":true,"sayi":1}],"okuyanVeyaKucukCocuk":false,"calisma":"bilinmiyor","vefatSekli":"trafik_kazasi","ev":"bilinmiyor","arac":"bilinmiyor","hisse":"bilinmiyor","bes":"bilinmiyor","borc":{"durum":"bilinmiyor","konutKredisi":false,"ihtiyacKredisi":false,"krediKarti":false,"bilinmeyenOlabilir":false},"evdeKalanVar":"bilinmiyor","gelemeyenMirasci":"yurt_disi","vefatTarihi":"2026-03-03"}`;
+JSON: {"vefatEden":"amcam","es":"yok","cocukSayisi":0,"kisiler":[{"kim":"babaannem","hayatta":true,"sayi":1},{"kim":"dedem","hayatta":false,"sayi":1},{"kim":"babam","hayatta":true,"sayi":1},{"kim":"halam","hayatta":true,"sayi":1}],"okuyanVeyaKucukCocuk":false,"calisma":"bilinmiyor","vefatSekli":"trafik_kazasi","ev":"bilinmiyor","arac":"bilinmiyor","hisse":"bilinmiyor","bes":"bilinmiyor","borc":{"durum":"bilinmiyor","konutKredisi":false,"ihtiyacKredisi":false,"krediKarti":false,"bilinmeyenOlabilir":false},"evdeKalanVar":"bilinmiyor","gelemeyenMirasci":"yurt_disi","vefatTarihi":"2026-03-03"}
+
+ÖRNEK 3
+Metin: "Ağabeyim vefat etti, bekârdı. Annem hayatta, babam öldü. Dört kardeştik; küçük kardeşim de iki yıl önce vefat etti, onun bir oğlu var."
+JSON: {"vefatEden":"kardesim","es":"yok","cocukSayisi":0,"kisiler":[{"kim":"annem","hayatta":true,"sayi":1,"cocukSayisi":0},{"kim":"babam","hayatta":false,"sayi":1,"cocukSayisi":0},{"kim":"kardesim","hayatta":true,"sayi":1,"cocukSayisi":0},{"kim":"kardesim","hayatta":false,"sayi":1,"cocukSayisi":1}],"okuyanVeyaKucukCocuk":false,"calisma":"bilinmiyor","vefatSekli":"bilinmiyor","ev":"bilinmiyor","arac":"bilinmiyor","hisse":"bilinmiyor","bes":"bilinmiyor","borc":{"durum":"bilinmiyor","konutKredisi":false,"ihtiyacKredisi":false,"krediKarti":false,"bilinmeyenOlabilir":false},"evdeKalanVar":"bilinmiyor","gelemeyenMirasci":"bilinmiyor","vefatTarihi":"bilinmiyor"}
+(Dört kardeş = kullanıcı + vefat eden + hayattaki bir kardeş + vefat etmiş bir kardeş.)`;
 
 // ── Doğrulama: modelin cevabını ara formata çevir (kütüphanesiz) ───────────
 
 function secim<T extends string>(deger: unknown, izinli: readonly T[]): T | B {
   return typeof deger === "string" && (izinli as readonly string[]).includes(deger) ? (deger as T) : "bilinmiyor";
+}
+
+// Model sözlük dışı bir eş anlamlı yazarsa ("abim", "dayım", "kocam") kod sözlükteki karşılığına çevirir.
+const ES_ANLAMLI: Record<string, string> = {
+  abim: "kardesim", ablam: "kardesim", kizkardesim: "kardesim", erkekkardesim: "kardesim",
+  oglum: "cocugum", kizim: "cocugum", kocam: "esim", karim: "esim", hanimim: "esim", beyim: "esim",
+  kaynanam: "kayinvalidem", kayinbiraderim: "esimin_kardesi", baldizim: "esimin_kardesi",
+  gorumcem: "esimin_kardesi", yengem: "yengem_veya_enistem", enistem: "yengem_veya_enistem",
+};
+
+/** "Dayım" → "dayim", "Abim" → "kardesim": Türkçe harfleri sadeleştirir, eş anlamlıyı çevirir. */
+export function sozlugeCevir(deger: unknown): unknown {
+  if (typeof deger !== "string") return deger;
+  const sade = deger
+    .toLocaleLowerCase("tr-TR")
+    .replace(/[çğıöşüâî]/g, (h) => ({ ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u", â: "a", î: "i" })[h] ?? h)
+    .replace(/[\s-]+/g, "");
+  return ES_ANLAMLI[sade] ?? sade;
 }
 
 function uclu(deger: unknown): Uclu {
@@ -141,7 +168,8 @@ function tarih(deger: unknown): string | B {
 /** Modelin JSON'unu doğrular. Nesne değilse ya da vefatEden yoksa null; diğer alanlar "bilinmiyor"a düşer. */
 export function modelCiktisiniDogrula(ham: unknown): ModelCikti | null {
   if (ham === null || typeof ham !== "object" || Array.isArray(ham)) return null;
-  const o = ham as Record<string, unknown>;
+  const o = { ...(ham as Record<string, unknown>) };
+  o.vefatEden = sozlugeCevir(o.vefatEden);
   if (typeof o.vefatEden !== "string" || !(VEFAT_EDEN as readonly string[]).includes(o.vefatEden)) return null;
 
   const kisiler: ModelCikti["kisiler"] = [];
@@ -149,10 +177,16 @@ export function modelCiktisiniDogrula(ham: unknown): ModelCikti | null {
     for (const k of o.kisiler) {
       if (k === null || typeof k !== "object") continue;
       const kk = k as Record<string, unknown>;
-      const kim = secim(kk.kim, KIM);
+      const kim = secim(sozlugeCevir(kk.kim), KIM);
       if (kim === "bilinmiyor") continue;
       const sayi = tamSayi(kk.sayi, 1, 10);
-      kisiler.push({ kim, hayatta: uclu(kk.hayatta), sayi: sayi === "bilinmiyor" ? 1 : sayi });
+      const cocukSayisi = tamSayi(kk.cocukSayisi, 0, 10);
+      kisiler.push({
+        kim,
+        hayatta: uclu(kk.hayatta),
+        sayi: sayi === "bilinmiyor" ? 1 : sayi,
+        cocukSayisi: cocukSayisi === "bilinmiyor" ? 0 : cocukSayisi,
+      });
     }
   }
 
@@ -190,7 +224,8 @@ type Taraf = "anne" | "baba";
 const YAKINLIK: Record<Exclude<VefatEden, "bilinmiyor">, Yakinlik> = {
   babam: "cocuk", annem: "cocuk", esim: "es", kardesim: "kardes",
   dayim: "yegen", teyzem: "yegen", amcam: "yegen", halam: "yegen",
-  dedem: "torun", anneannem: "torun", babaannem: "torun", diger: "diger",
+  dedem: "torun", anneannem: "torun", babaannem: "torun",
+  kayinpederim: "diger", kayinvalidem: "diger", diger: "diger",
 };
 
 /** Vefat eden kullanıcının anne tarafından mı baba tarafından mı? (yeğen ve torun için) */
@@ -260,6 +295,13 @@ export function rolBul(v: VefatEden, kim: Kim, taraf: Taraf | null): Rol | null 
       return null;
     }
 
+    case "kayinpederim":
+    case "kayinvalidem": // kullanıcı gelin/damat: eşi, vefat edenin çocuğu
+      if (kim === "esim" || kim === "esimin_kardesi") return "cocuk";
+      if (v === "kayinpederim" && kim === "kayinvalidem") return "es";
+      if (v === "kayinvalidem" && kim === "kayinpederim") return "es";
+      return null;
+
     default:
       return null;
   }
@@ -315,7 +357,11 @@ export function cevaplaraDonustur(m: ModelCikti): Basari | { hata: string } {
       ebeveyn = k.hayatta;
     } else {
       const hedef = rol === "kardes" ? kardesler : cocuklar;
-      for (let i = 0; i < k.sayi; i++) hedef.push(yeniKisi(hayatta));
+      for (let i = 0; i < k.sayi; i++) {
+        // Vefat etmiş kişinin çocukları onun yerine geçer (halefiyet, TMK 495-496).
+        const altlar = !hayatta ? Array.from({ length: k.cocukSayisi }, () => yeniKisi(true)) : [];
+        hedef.push(yeniKisi(hayatta, altlar));
+      }
       if (k.hayatta === "bilinmiyor") eksik.add(rol === "kardes" ? "kardesler" : "cocuklar");
     }
   }
@@ -355,12 +401,16 @@ export function cevaplaraDonustur(m: ModelCikti): Basari | { hata: string } {
   // 3) Modelin söylediği çocuk sayısı listedekinden fazlaysa eksikleri tamamla
   const hayattakiCocuk = () => cocuklar.filter((k) => k.hayatta).length;
   if (typeof m.cocukSayisi === "number") {
+    // Yalnızca eksik olan tamamlanır; modelin sayısı düşükse metinde adı geçen kişi SİLİNMEZ.
+    // ("3 kardeşiz" fazlalığı metinden kesin okunduğunda cocukSayisiniDuzelt'te düzeltilir.)
     while (hayattakiCocuk() < m.cocukSayisi) cocuklar.push(yeniKisi(true));
   } else if (cocuklar.length === 0) {
     eksik.add("cocuklar");
   }
-  // Çocuk yoksa 2. sıra (anne-baba ve kardeşler) belirleyici; kardeşlerden hiç söz edilmediyse sor.
-  if (hayattakiCocuk() === 0 && kardesler.length === 0) eksik.add("kardesler");
+  // Altsoy (hayattaki çocuk ya da vefat etmiş çocuğun hayattaki çocuğu) varsa 1. sıra mirasçılar onlar.
+  const altsoyVar = () => cocuklar.some((k) => k.hayatta || k.cocuklar.some((a) => a.hayatta));
+  // Altsoy yoksa 2. sıra (anne-baba ve kardeşler) belirleyici; kardeşlerden hiç söz edilmediyse sor.
+  if (!altsoyVar() && kardesler.length === 0) eksik.add("kardesler");
 
   kimlikVer(cocuklar, "c");
   kimlikVer(kardesler, "k");
@@ -370,8 +420,8 @@ export function cevaplaraDonustur(m: ModelCikti): Basari | { hata: string } {
 
   if (es) c.es = es;
   else eksik.add("es");
-  // Anne-babanın durumu yalnızca hayatta çocuk yoksa önemli (2. sıra mirasçılık, anne-babaya aylık).
-  const anneBabaOnemli = hayattakiCocuk() === 0;
+  // Anne-babanın durumu yalnızca altsoy yoksa önemli (2. sıra mirasçılık, anne-babaya aylık).
+  const anneBabaOnemli = !altsoyVar();
   if (anne !== undefined) c.anne = { hayatta: anne };
   else if (anneBabaOnemli) eksik.add("anne");
   if (baba !== undefined) c.baba = { hayatta: baba };
@@ -468,6 +518,52 @@ export function gelemeyeniDuzelt(m: ModelCikti, metin: string): ModelCikti {
   return kesin && kesin !== m.gelemeyenMirasci ? { ...m, gelemeyenMirasci: kesin } : m;
 }
 
+// "3 kardeşiz", "tek çocuğum": vefat eden kullanıcının ebeveyniyse çocuk sayısı metinden kesin.
+// (Model "3 kardeşiz"i bazen "kullanıcı + 3" diye okuyor.) Yalnızca bu yakınlıkta uygulanır;
+// kardeş vefatında "üç kardeştik" vefat edeni de içerdiği için anlamı farklıdır.
+const SAYI_KELIMESI: Record<string, number> = {
+  iki: 2, "üç": 3, uc: 3, "dört": 4, dort: 4, "beş": 5, bes: 5, "altı": 6, alti: 6, yedi: 7, sekiz: 8,
+};
+const KARDES_SAYISI = /(?<!\p{L})(\d{1,2}|iki|üç|uc|dört|dort|beş|bes|altı|alti|yedi|sekiz) karde[şs](?:iz|tik|ik)(?!\p{L})/u;
+const TEK_COCUK = /(?<!\p{L})tek [çc]ocu[ğg]u(?:z|m)(?!\p{L})/u;
+
+export function cocukSayisiniDuzelt(m: ModelCikti, metin: string): ModelCikti {
+  if (m.vefatEden !== "babam" && m.vefatEden !== "annem") return m;
+  const kucuk = metin.toLocaleLowerCase("tr-TR");
+  const eslesme = kucuk.match(KARDES_SAYISI);
+  const sayi = eslesme ? (SAYI_KELIMESI[eslesme[1]] ?? Number(eslesme[1])) : TEK_COCUK.test(kucuk) ? 1 : null;
+  if (!sayi) return m;
+  // Kullanıcı da çocuklardan biri: hayattaki "kardeşim" toplamı en fazla sayi − 1 olabilir.
+  let kalan = sayi - 1;
+  const kisiler = m.kisiler.flatMap((k) => {
+    if (k.kim !== "kardesim" || k.hayatta === false) return [k];
+    const izin = Math.min(k.sayi, kalan);
+    kalan -= izin;
+    return izin > 0 ? [{ ...k, sayi: izin }] : [];
+  });
+  return { ...m, cocukSayisi: sayi, kisiler };
+}
+
+// Yeğen/torun: kullanıcıyı vefat edene bağlayan anne ya da babanın vefat ettiği metinde açıkça
+// yazıyorsa ("Annem üç yıl önce ölmüştü") kod kesinleştirir. Bu kişi mirasçılığı doğrudan belirler.
+const OLUM = /(öldü|ölmüş|vefat|kaybett|rahmetli|hayatta değil)/u;
+
+export function ebeveyniDuzelt(m: ModelCikti, metin: string): ModelCikti {
+  const yakinlik = m.vefatEden === "bilinmiyor" ? null : YAKINLIK[m.vefatEden];
+  if (yakinlik !== "yegen" && yakinlik !== "torun") return m;
+  const taraf = tarafBul(m.vefatEden, m.kisiler);
+  if (!taraf) return m;
+  const kelime: Kim = taraf === "anne" ? "annem" : "babam";
+  const kalip = new RegExp(String.raw`(?<!\p{L})${kelime}(?!\p{L})`, "u");
+  // Cümleleri virgülden de böl: "Annem de vefat etmişti, teyzemin başka kardeşi yok" iki ayrı yan cümle.
+  const yanCumleler = metin.toLocaleLowerCase("tr-TR").split(/[.!?\n,;]+/);
+  if (!yanCumleler.some((c) => kalip.test(c) && OLUM.test(c))) return m;
+  const kisiler = m.kisiler.some((k) => k.kim === kelime)
+    ? m.kisiler.map((k) => (k.kim === kelime ? { ...k, hayatta: false as const } : k))
+    : [...m.kisiler, { kim: kelime, hayatta: false as const, sayi: 1, cocukSayisi: 0 }];
+  return { ...m, kisiler };
+}
+
 // ── Akış: maskele → model → doğrula → dönüştür ─────────────────────────────
 
 type LlmFn = (mesajlar: LlmMesaj[], secenek?: LlmSecenek) => Promise<string>;
@@ -490,21 +586,29 @@ function jsonAyikla(metin: string): unknown {
 export async function hikayedenCikar(metin: string, llm: LlmFn = llmCagir): Promise<CikarCevap> {
   const { yeni } = maskele(metin); // isimler modele gitmez; çıktıda isim istenmediği için geri çevirmeye gerek yok
 
-  let ham: string;
-  try {
-    ham = await llm(
-      [
-        { role: "system", content: CIKAR_TALIMATI },
-        { role: "user", content: `Metin: ${yeni}\nJSON:` },
-      ],
-      { json: true, maksToken: 1500 },
-    );
-  } catch (e) {
-    if (e instanceof LlmHatasi) return { hata: "model_ulasilamadi" };
-    throw e;
-  }
+  const mesajlar: LlmMesaj[] = [
+    { role: "system", content: CIKAR_TALIMATI },
+    { role: "user", content: `Metin: ${yeni}\nJSON:` },
+  ];
 
-  const cikti = modelCiktisiniDogrula(jsonAyikla(ham));
+  // Model nadiren geçersiz JSON döndürüyor; bir kez daha denenir.
+  let cikti: ModelCikti | null = null;
+  for (let deneme = 0; deneme < 2 && !cikti; deneme++) {
+    let ham: string;
+    try {
+      ham = await llm(mesajlar, { json: true, maksToken: 1500 });
+    } catch (e) {
+      if (e instanceof LlmHatasi) return { hata: "model_ulasilamadi" };
+      throw e;
+    }
+    cikti = modelCiktisiniDogrula(jsonAyikla(ham));
+  }
   if (!cikti) return { hata: "model_gecersiz" };
-  return cevaplaraDonustur(gelemeyeniDuzelt(calismaDurumunuDuzelt(cikti, yeni), yeni));
+
+  // Metinde açıkça yazan kesin bilgiler modelin cevabını ezer (bkz. her fonksiyonun açıklaması).
+  const duzeltilmis = [calismaDurumunuDuzelt, gelemeyeniDuzelt, cocukSayisiniDuzelt, ebeveyniDuzelt].reduce(
+    (m, duzelt) => duzelt(m, yeni),
+    cikti,
+  );
+  return cevaplaraDonustur(duzeltilmis);
 }
