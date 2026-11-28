@@ -6,10 +6,14 @@
 //   yerel             : Kendi bilgisayarımızda Ollama ile çalışan, ince ayar yapılmış model.
 //                       Veri hiçbir üçüncü tarafa gitmez. Anahtar gerekmez.
 //
+// Demo dayanıklılığı: Groq'ta ana model kota (429), sunucu hatası ya da zaman aşımı verirse
+// aynı istek yedek modelle bir kez daha denenir. Ücretsiz katmanın sınırları model başına
+// ayrı olduğu için ana modelin dakikalık sınırı dolsa bile yedek model cevap verir.
+//
 // Ortam değişkenleri (.env.local, repoya GİRMEZ):
 //   LLM_API_KEY    Groq anahtarı (zorunlu, groq için)
 //   LLM_SAGLAYICI  "groq" | "yerel" (isteğe bağlı, varsayılan "groq")
-//   LLM_MODEL      Model adını değiştirmek için (isteğe bağlı)
+//   LLM_MODEL      Model adını sabitlemek için (isteğe bağlı; verilirse yedek model denenmez)
 //   LLM_URL        Yerel sunucunun adresi farklıysa (isteğe bağlı)
 //
 // ⚠️ Gizlilik: Mesaj içerikleri ve model cevapları ASLA loglanmaz. Hata olursa yalnızca
@@ -17,12 +21,15 @@
 
 type Saglayici = "groq" | "yerel";
 
-const AYARLAR: Record<Saglayici, { url: string; model: string }> = {
-  groq: { url: "https://api.groq.com/openai/v1/chat/completions", model: "openai/gpt-oss-120b" },
-  yerel: { url: "http://localhost:11434/v1/chat/completions", model: "vefa-cikar" },
+const AYARLAR: Record<Saglayici, { url: string; modeller: string[] }> = {
+  groq: {
+    url: "https://api.groq.com/openai/v1/chat/completions",
+    modeller: ["openai/gpt-oss-120b", "openai/gpt-oss-20b"], // ana, yedek
+  },
+  yerel: { url: "http://localhost:11434/v1/chat/completions", modeller: ["vefa-cikar"] },
 };
 
-const VARSAYILAN_ZAMAN_ASIMI_MS = 20_000;
+const VARSAYILAN_ZAMAN_ASIMI_MS = 20_000; // tüm denemeler için toplam süre
 const VARSAYILAN_MAKS_TOKEN = 2_000;
 
 export type LlmMesaj = { role: "system" | "user" | "assistant"; content: string };
@@ -31,6 +38,7 @@ export type LlmSecenek = {
   /** Cevabın geçerli bir JSON nesnesi olmasını iste. */
   json?: boolean;
   maksToken?: number;
+  /** Tüm denemeler için toplam süre (ms). */
   zamanAsimiMs?: number;
   /** Ortam değişkenini ezmek için (ör. /api/sor her zaman groq kullansın). */
   saglayici?: Saglayici;
@@ -60,56 +68,36 @@ function hata(tur: LlmHataTuru): LlmHatasi {
   return new LlmHatasi(tur);
 }
 
+// Yedek modelle tekrar denemeye değer hatalar. Anahtar/yetki hatası yedekle de düzelmez.
+const YEDEKLE_DENE: ReadonlySet<LlmHataTuru> = new Set(["kota", "sunucu", "zaman_asimi", "istek", "bos_cevap", "ag"]);
+
 function saglayiciSec(secenek?: Saglayici): Saglayici {
   if (secenek) return secenek;
   return process.env.LLM_SAGLAYICI === "yerel" ? "yerel" : "groq";
 }
 
-/**
- * Modele mesajları gönderir, cevabın metnini döndürür.
- * Hata durumunda LlmHatasi fırlatır; çağıran taraf { hata } dönüp ekranı soru akışına düşürür.
- */
-export async function llmCagir(mesajlar: LlmMesaj[], secenek: LlmSecenek = {}): Promise<string> {
-  const saglayici = saglayiciSec(secenek.saglayici);
-  const ayar = AYARLAR[saglayici];
-  const model = process.env.LLM_MODEL || ayar.model;
-  const url = (saglayici === "yerel" && process.env.LLM_URL) || ayar.url;
-
-  const basliklar: Record<string, string> = { "Content-Type": "application/json" };
-  if (saglayici === "groq") {
-    const anahtar = process.env.LLM_API_KEY;
-    if (!anahtar) throw hata("anahtar_yok");
-    basliklar.Authorization = `Bearer ${anahtar}`;
-  }
-
-  const govde: Record<string, unknown> = {
-    model,
-    messages: mesajlar,
-    temperature: 0,
-    max_tokens: secenek.maksToken ?? VARSAYILAN_MAKS_TOKEN,
-  };
-  if (secenek.json) govde.response_format = { type: "json_object" };
-  // gpt-oss bir "düşünen" model: kısa düşünsün, hızlı cevap versin.
-  if (saglayici === "groq" && model.startsWith("openai/gpt-oss")) govde.reasoning_effort = "low";
-
+async function tekCagri(
+  url: string,
+  basliklar: Record<string, string>,
+  govde: Record<string, unknown>,
+  zamanAsimiMs: number,
+): Promise<string> {
   const kontrol = new AbortController();
-  const zamanlayici = setTimeout(() => kontrol.abort(), secenek.zamanAsimiMs ?? VARSAYILAN_ZAMAN_ASIMI_MS);
-
-  let cevap: Response;
+  const zamanlayici = setTimeout(() => kontrol.abort(), zamanAsimiMs);
   try {
-    cevap = await fetch(url, {
-      method: "POST",
-      headers: basliklar,
-      body: JSON.stringify(govde),
-      signal: kontrol.signal,
-      cache: "no-store",
-    });
-  } catch (e) {
-    clearTimeout(zamanlayici);
-    throw hata(e instanceof Error && e.name === "AbortError" ? "zaman_asimi" : "ag");
-  }
+    let cevap: Response;
+    try {
+      cevap = await fetch(url, {
+        method: "POST",
+        headers: basliklar,
+        body: JSON.stringify(govde),
+        signal: kontrol.signal,
+        cache: "no-store",
+      });
+    } catch (e) {
+      throw hata(e instanceof Error && e.name === "AbortError" ? "zaman_asimi" : "ag");
+    }
 
-  try {
     if (!cevap.ok) {
       if (cevap.status === 429) throw hata("kota");
       if (cevap.status === 401 || cevap.status === 403) throw hata("yetki");
@@ -121,10 +109,8 @@ export async function llmCagir(mesajlar: LlmMesaj[], secenek: LlmSecenek = {}): 
     try {
       veri = await cevap.json();
     } catch (e) {
-      if (e instanceof Error && e.name === "AbortError") throw hata("zaman_asimi");
-      throw hata("sunucu");
+      throw hata(e instanceof Error && e.name === "AbortError" ? "zaman_asimi" : "sunucu");
     }
-
     const icerik = (veri as { choices?: { message?: { content?: unknown } }[] })?.choices?.[0]?.message
       ?.content;
     if (typeof icerik !== "string" || icerik.trim() === "") throw hata("bos_cevap");
@@ -132,4 +118,50 @@ export async function llmCagir(mesajlar: LlmMesaj[], secenek: LlmSecenek = {}): 
   } finally {
     clearTimeout(zamanlayici);
   }
+}
+
+/**
+ * Modele mesajları gönderir, cevabın metnini döndürür.
+ * Hata durumunda LlmHatasi fırlatır; çağıran taraf { hata } dönüp ekranı soru akışına düşürür.
+ */
+export async function llmCagir(mesajlar: LlmMesaj[], secenek: LlmSecenek = {}): Promise<string> {
+  const saglayici = saglayiciSec(secenek.saglayici);
+  const ayar = AYARLAR[saglayici];
+  const modeller = process.env.LLM_MODEL ? [process.env.LLM_MODEL] : ayar.modeller;
+  const url = (saglayici === "yerel" && process.env.LLM_URL) || ayar.url;
+
+  const basliklar: Record<string, string> = { "Content-Type": "application/json" };
+  if (saglayici === "groq") {
+    const anahtar = process.env.LLM_API_KEY;
+    if (!anahtar) throw hata("anahtar_yok");
+    basliklar.Authorization = `Bearer ${anahtar}`;
+  }
+
+  const bitis = Date.now() + (secenek.zamanAsimiMs ?? VARSAYILAN_ZAMAN_ASIMI_MS);
+  let sonHata: LlmHatasi = new LlmHatasi("sunucu");
+
+  for (const [i, model] of modeller.entries()) {
+    const kalan = bitis - Date.now();
+    if (kalan < 1_500) break; // yedek denemeye yetecek süre kalmadı
+    const govde: Record<string, unknown> = {
+      model,
+      messages: mesajlar,
+      temperature: 0,
+      max_tokens: secenek.maksToken ?? VARSAYILAN_MAKS_TOKEN,
+    };
+    if (secenek.json) govde.response_format = { type: "json_object" };
+    // gpt-oss bir "düşünen" model: kısa düşünsün, hızlı cevap versin.
+    if (saglayici === "groq" && model.startsWith("openai/gpt-oss")) govde.reasoning_effort = "low";
+
+    // Ana model süreyi bitirmesin: yedeğe en az birkaç saniye kalsın.
+    const buDenemeIcin = i < modeller.length - 1 ? Math.min(kalan, Math.max(kalan - 6_000, kalan * 0.6)) : kalan;
+    try {
+      return await tekCagri(url, basliklar, govde, buDenemeIcin);
+    } catch (e) {
+      if (!(e instanceof LlmHatasi)) throw e;
+      sonHata = e;
+      if (!YEDEKLE_DENE.has(e.tur)) throw e;
+    }
+  }
+  throw sonHata;
 }

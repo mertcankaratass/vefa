@@ -133,7 +133,9 @@ function tarih(deger: unknown): string | B {
   const [y, a, g] = deger.split("-").map(Number);
   const d = new Date(Date.UTC(y, a - 1, g));
   const gecerli = d.getUTCFullYear() === y && d.getUTCMonth() === a - 1 && d.getUTCDate() === g;
-  return gecerli && y >= 1950 && y <= 2100 ? deger : "bilinmiyor";
+  // Gelecekteki bir tarih vefat tarihi olamaz (model yılı yanlış tahmin etmiş olabilir); 1 gün pay.
+  const gelecekte = d.getTime() > Date.now() + 24 * 60 * 60 * 1000;
+  return gecerli && y >= 1950 && !gelecekte ? deger : "bilinmiyor";
 }
 
 /** Modelin JSON'unu doğrular. Nesne değilse ya da vefatEden yoksa null; diğer alanlar "bilinmiyor"a düşer. */

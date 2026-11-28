@@ -6,6 +6,9 @@
 import type { SorCevap } from "@/lib/tipler";
 import { adimSorusunuCevapla, istegiDogrula } from "./sor";
 
+// Model ana + yedek denemesi en fazla ~20 sn sürer; platform fonksiyonu daha önce kesmesin.
+export const maxDuration = 30;
+
 const hata = (kod: string, status: number) => Response.json({ hata: kod } satisfies SorCevap, { status });
 
 export async function POST(request: Request) {

@@ -7,6 +7,8 @@
 // "Bağ-Kur" gibi ifadeleri de bozar ve vefatTarihi, gelemeyenMirasci, calismaDurumu
 // alanları boşa düşer.
 //
+// Ayrıca T.C. kimlik no, IBAN, telefon ve e-posta sabit etiketle silinir ([TC_NO], [IBAN]...).
+//
 // Bilinen sınırlar (dürüstçe):
 //   - Unvansız isim ("Ayten'le konuştum") maskelenmez.
 //   - İki isimli birinde yalnızca unvandan önceki isim maskelenir
@@ -26,6 +28,41 @@ const UNVAN_EKLERI = "ın|in|un|ün|a|e|ı|i|u|ü|la|le|da|de|dan|den";
 const ISIM_KALIBI = String.raw`(?<!\p{L})\p{Lu}\p{Ll}+\s+(?:Hanım|Bey)(?=(?:${UNVAN_EKLERI})?(?!\p{L}))`;
 const YER_TUTUCU_KALIBI = String.raw`\[KİŞİ_\d+\]`;
 
+// ── Metni temizleme ─────────────────────────────────────────────────────────
+
+// UTF-8 metnin yanlışlıkla Latin-1 olarak okunmasıyla oluşan bozulmalar ("iÅŸÃ§i" → "işçi").
+// Tarayıcılar UTF-8 gönderir; bu yalnızca komut satırı gibi araçlardan gelen isteklere karşı ek önlem.
+const BOZUK_KARAKTER: [string, string][] = [
+  ["Ã§", "ç"], ["Ã‡", "Ç"], ["ÅŸ", "ş"], ["Åž", "Ş"], ["Ä±", "ı"], ["Ä°", "İ"],
+  ["Ã¶", "ö"], ["Ã–", "Ö"], ["Ã¼", "ü"], ["Ãœ", "Ü"], ["ÄŸ", "ğ"], ["Äž", "Ğ"], ["Ã¢", "â"],
+];
+
+/**
+ * Kullanıcı metnini işlemeden önce düzeltir: Unicode NFC (macOS/iOS'ta "ş" iki karakter olarak
+ * gelebiliyor, kurallar eşleşmiyor), görünmez karakterler, bozuk Türkçe karakterler.
+ */
+export function metniTemizle(metin: string): string {
+  let t = metin.normalize("NFC").replace(/[​-‍﻿]/g, "");
+  if (/[ÃÅÄ]/.test(t)) for (const [bozuk, dogru] of BOZUK_KARAKTER) t = t.split(bozuk).join(dogru);
+  return t;
+}
+
+// ── Kişisel numaralar ───────────────────────────────────────────────────────
+
+// İsim dışında, metne yanlışlıkla yazılabilecek kimlik/iletişim bilgileri sabit etiketle silinir.
+// Bunlar cevapta gerekmediği için haritaya girmez, geri çevrilmez.
+const NUMARA_KALIPLARI: [RegExp, string][] = [
+  [/(?<![\p{L}\d])TR\s?\d{2}(?:\s?\d{4}){5}\s?\d{2}(?!\d)/giu, "[IBAN]"],
+  [/[\p{L}\d._%+-]+@[\p{L}\d-]+(?:\.[\p{L}\d-]+)+/gu, "[E_POSTA]"],
+  [/(?<!\d)(?:\+?90[\s-]?|0)[2-5]\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}(?!\d)/gu, "[TELEFON]"],
+  [/(?<!\d)5\d{2}[\s-]\d{3}[\s-]?\d{2}[\s-]?\d{2}(?!\d)/gu, "[TELEFON]"],
+  [/(?<!\d)[1-9]\d{10}(?!\d)/gu, "[TC_NO]"],
+];
+
+export function numaralariMaskele(metin: string): string {
+  return NUMARA_KALIPLARI.reduce((t, [kalip, etiket]) => t.replace(kalip, etiket), metin);
+}
+
 /** Yer tutucu → asıl ifade (ör. "[KİŞİ_1]" → "Ayten Hanım"). */
 export type MaskeHaritasi = Map<string, string>;
 
@@ -41,7 +78,7 @@ export function maskele(metin: string, mevcut?: MaskeHaritasi): MaskeSonucu {
   const harita: MaskeHaritasi = mevcut ?? new Map();
   const tersHarita = new Map<string, string>(); // asıl ifade → yer tutucu
   for (const [yt, asil] of harita) tersHarita.set(asil, yt);
-  const yeni = metin.replace(new RegExp(ISIM_KALIBI, "gu"), (tam) => {
+  const yeni = numaralariMaskele(metin).replace(new RegExp(ISIM_KALIBI, "gu"), (tam) => {
     // "Ayten  Hanım" ile "Ayten Hanım" aynı kişi sayılsın.
     const anahtar = tam.replace(/\s+/g, " ");
     let yerTutucu = tersHarita.get(anahtar);
