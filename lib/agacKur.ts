@@ -157,3 +157,35 @@ export function isimleriUygula(c: Cevaplar, isimler: Record<string, string>): Ce
   if (ad(takipId)) yeni.takipEden.ad = ad(takipId);
   return yeni;
 }
+
+// Liste ekranı: bir mirasçının vefat edenden ÖNCE vefat ettiği sonradan öğrenildiğinde.
+// O kişinin payı kurallarla altsoyuna (halefiyet) ya da diğer mirasçılara geçer. Orijinali değiştirmez.
+export function oncedenVefatEtti(c: Cevaplar, kisiId: string): Cevaplar {
+  const yeni: Cevaplar = structuredClone(c);
+  if (kisiId === "es") yeni.es.hayatta = false;
+  else if (kisiId === "anne") yeni.anne.hayatta = false;
+  else if (kisiId === "baba") yeni.baba.hayatta = false;
+  else {
+    const isle = (kisiler: Kisi[]) => {
+      for (const k of kisiler) {
+        if (k.id === kisiId) k.hayatta = false;
+        isle(k.cocuklar);
+      }
+    };
+    isle(yeni.cocuklar);
+    isle(yeni.kardesler);
+  }
+  return yeni;
+}
+
+// Ağaçtaki kişinin kayıtlı çocuğu var mı? (es/anne/baba için false)
+export function kayitliCocuguVar(c: Cevaplar, kisiId: string): boolean {
+  const bul = (kisiler: Kisi[]): Kisi | undefined => {
+    for (const k of kisiler) {
+      if (k.id === kisiId) return k;
+      const alt = bul(k.cocuklar);
+      if (alt) return alt;
+    }
+  };
+  return (bul(c.cocuklar) ?? bul(c.kardesler))?.cocuklar.length ? true : false;
+}
