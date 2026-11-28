@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BOS_FORM, formdanCevaplar } from "@/lib/agacKur";
+import { bilinmeyenAlanlar } from "@/lib/eksikler";
 import { kurumAdi } from "@/lib/kaynak";
 import { cevaplariKaydet, urlKaynaginiSakla, urlParametreleri } from "@/lib/saklama";
 import { useIstemcide } from "@/lib/useIstemcide";
@@ -26,6 +27,7 @@ export function Baslangic() {
   const [hata, setHata] = useState<string | null>(null);
   const [cevaplar, setCevaplar] = useState<Cevaplar | null>(null);
   const [eksikAlanlar, setEksikAlanlar] = useState<string[]>([]);
+  const [gizliAlanlar, setGizliAlanlar] = useState<string[]>([]);
 
   useEffect(() => {
     urlKaynaginiSakla();
@@ -45,6 +47,7 @@ export function Baslangic() {
       // Eksik alanlar varsayılanlarla doldurulur, kullanıcı onay ekranında kontrol eder.
       setCevaplar({ ...formdanCevaplar(BOS_FORM), ...veri.cevaplar } as Cevaplar);
       setEksikAlanlar(veri.eksikAlanlar);
+      setGizliAlanlar(bilinmeyenAlanlar(veri.cevaplar, veri.eksikAlanlar));
       setEkran("onay");
     } catch {
       setHata("Şu an anlatılanı işleyemedik. Soruları tek tek cevaplayarak devam edebilirsiniz.");
@@ -92,13 +95,14 @@ export function Baslangic() {
           onBitti={(c) => {
             setCevaplar(c);
             setEksikAlanlar([]);
+            setGizliAlanlar([]);
             setEkran("onay");
           }}
         />
       )}
 
       {ekran === "onay" && cevaplar && (
-        <OnayEkrani cevaplar={cevaplar} eksikAlanlar={eksikAlanlar} onOnay={onayla} onDuzelt={() => setEkran("sorular")} />
+        <OnayEkrani cevaplar={cevaplar} eksikAlanlar={eksikAlanlar} gizliAlanlar={gizliAlanlar} onOnay={onayla} onDuzelt={() => setEkran("sorular")} />
       )}
     </Kabuk>
   );

@@ -16,6 +16,15 @@ describe("ozetSatirlari", () => {
     expect(s).toContain("Evde yaşamaya devam eden biri var");
   });
 
+  it("eksik (henüz cevaplanmamış) alanların satırlarını göstermez", () => {
+    const s = ozetSatirlari(KAYA_CEVAPLAR, new Set(["es", "anne", "calismaDurumu", "borclar"]));
+    expect(s.some((x) => x.startsWith("Eş"))).toBe(false);
+    expect(s.some((x) => x.startsWith("Annesi"))).toBe(false);
+    expect(s).not.toContain("İşçi olarak çalışıyordu");
+    expect(s.some((x) => x.includes("borç") || x.startsWith("Borçlar"))).toBe(false);
+    expect(s).toContain("Babası vefat etmiş");
+  });
+
   it("Esnaf baba: eşi hayatta, borç bilgisi", () => {
     const s = ozetSatirlari(ESNAF.cevaplar);
     expect(s).toContain("Eşi hayatta");
