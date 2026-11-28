@@ -1,34 +1,25 @@
 // Sahibi: Akif (C: Yapay zekâ + içerik)
-// ⚠️ GEÇİCİ: Şimdilik sabit bir cevap döndürür.
-// Akif'in yapacakları (VEFA_PROJE.md 12.3): adım bilgisi + kuralların hesapladığı
-// mirasçı listesi + soru → dil modeli. Model pay HESAPLAMAZ, listeden AKTARIR.
+// POST /api/sor — "Bu ne demek?". Akış ve kurallar: ./sor.ts (VEFA_PROJE.md 12.3).
+// Model pay HESAPLAMAZ, kuralların hesapladığı mirasçı listesinden AKTARIR. İsimler modele gitmez.
 // ⚠️ Kullanıcının sorusunu ASLA console.log ile yazdırmayın.
 
-import type { SorCevap, SorIstek } from "@/lib/tipler";
-import { kesirYaz } from "@/lib/tipler";
-import { METINLER } from "@/lib/metinler";
+import type { SorCevap } from "@/lib/tipler";
+import { adimSorusunuCevapla, istegiDogrula } from "./sor";
+
+const hata = (kod: string, status: number) => Response.json({ hata: kod } satisfies SorCevap, { status });
 
 export async function POST(request: Request) {
-  let govde: SorIstek;
+  let govde: unknown;
   try {
-    govde = (await request.json()) as SorIstek;
+    govde = await request.json();
   } catch {
-    return Response.json({ hata: "Geçersiz istek" } satisfies SorCevap, { status: 400 });
-  }
-  const metin = METINLER[govde.adimKodu];
-  if (!metin || !govde.soru?.trim()) {
-    return Response.json({ hata: "Eksik bilgi" } satisfies SorCevap, { status: 400 });
+    return hata("gecersiz_istek", 400);
   }
 
-  const mirascilar =
-    govde.mirasciSonucu.durum === "tamam"
-      ? govde.mirasciSonucu.mirascilar.map((m) => `${m.ad} ${kesirYaz(m.pay)}`).join(", ")
-      : "noterde netleşecek";
+  const istek = istegiDogrula(govde);
+  if ("hata" in istek) return hata(istek.hata, 400);
 
-  const cevap: SorCevap = {
-    cevap:
-      `(Geçici cevap: yapay zekâ bağlantısı henüz kurulmadı.) ${metin.aciklama} ` +
-      `Listenizdeki mirasçılar: ${mirascilar}. Kesin bilgi için ${metin.nereye.toLocaleLowerCase("tr-TR")} ile görüşün.`,
-  };
-  return Response.json(cevap);
+  const sonuc = await adimSorusunuCevapla(istek);
+  if ("hata" in sonuc) return hata(sonuc.hata, sonuc.hata === "model_ulasilamadi" ? 503 : 502);
+  return Response.json(sonuc satisfies SorCevap);
 }
