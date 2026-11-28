@@ -187,6 +187,11 @@ describe("kurallar", () => {
   it("borç yoksa REDDI_MIRAS çıkar ama kritik değildir", () => {
     expect(adim(listeOlustur(temel, DEMO_TARIHI), "REDDI_MIRAS")?.kritik).toBe(false);
   });
+
+  it("yalnızca konut kredisi borcu varsa REDDI_MIRAS kritiktir", () => {
+  const c: Cevaplar = { ...temel, borclar: { ...temel.borclar, konutKredisi: true } };
+  expect(adim(listeOlustur(c, DEMO_TARIHI), "REDDI_MIRAS")?.kritik).toBe(true);
+});
 });
 
 describe("sıralama", () => {
