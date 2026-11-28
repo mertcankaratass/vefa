@@ -51,7 +51,7 @@ export const ADIMLAR: Adim[] = [
   {
     kod: "REDDI_MIRAS", tur: "gorev", asama: "ilk_3_ay", sure: { ay: 3 },
     kimeCikar: herkes,
-    kritik: (c) => c.borclar.bilinmiyor || c.borclar.krediKarti || c.borclar.ihtiyacKredisi,
+    kritik: (c) => c.borclar.bilinmiyor || c.borclar.krediKarti || c.borclar.ihtiyacKredisi || c.borclar.konutKredisi,
   },
   { kod: "CENAZE_ODENEGI", tur: "hak", asama: "ilk_3_ay", kimeCikar: calisiyordu },
   { kod: "DUL_AYLIGI", tur: "hak", asama: "ilk_3_ay", kimeCikar: (c) => esHayatta(c) && calisiyordu(c) },

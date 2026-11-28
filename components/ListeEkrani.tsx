@@ -20,7 +20,7 @@ const ASAMALAR: [Asama, string][] = [
   ["ilk_hafta", "İlk hafta"],
   ["ilk_3_ay", "İlk 3 ay"],
   ["ilk_4_ay", "4. aya kadar"],
-  ["sonra", "Sonra (ilişik kesme yazısından sonra)"],
+  ["sonra", "Sonra (beyannameden sonra)"],
 ];
 
 type Durum =
@@ -87,18 +87,21 @@ export function ListeEkrani() {
       <Kart className="flex flex-col gap-2 border-vurgu-acik bg-vurgu-acik">
         <p className="text-sm font-bold tracking-wider text-vurgu">MİRASÇILAR</p>
         {sonuc.mirasciSonucu.durum === "tamam" ? (
-          <ul>
-            {sonuc.mirasciSonucu.mirascilar.map((m) => (
-              <li key={m.kisiId} className="flex justify-between">
-                <span>{m.ad}</span>
-                <span className="font-bold">{kesirYaz(m.pay)}</span>
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul>
+              {sonuc.mirasciSonucu.mirascilar.map((m) => (
+                <li key={m.kisiId} className="flex justify-between">
+                  <span>{m.ad}</span>
+                  <span className="font-bold">{kesirYaz(m.pay)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-sm text-soluk">Vasiyetname yoksa geçerli olan yasal paylar. Kesin liste noterden alınacak mirasçılık belgesinde yazar.</p>
+          </>
         ) : (
           <p>Mirasçıları noter, mirasçılık belgesinde netleştirecek.</p>
         )}
-        {!sonuc.takipEdenMirasciMi && (
+        {sonuc.mirasciSonucu.durum === "tamam" && !sonuc.takipEdenMirasciMi && (
           <p className="text-soluk">
             {cevaplar.takipEden.ad ? `${cevaplar.takipEden.ad}, siz` : "Siz"} yasal mirasçı değilsiniz. İşlemleri yürütmek için mirasçıların size noterden vekalet vermesi gerekir.
           </p>

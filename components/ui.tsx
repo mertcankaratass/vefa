@@ -40,4 +40,4 @@ export function Kart({ children, className = "" }: { children: ReactNode; classN
 }
 
 export const GIZLILIK_NOTU =
-  "Hiçbir veriyi saklamıyoruz. Anlattığınız metin yalnızca cevapları çıkarmak için yapay zekâya gönderilir. İsterseniz soruları tek tek cevaplayıp yapay zekâyı hiç kullanmadan listeyi alabilirsiniz.";
+  "Hiçbir veriyi saklamıyoruz. Anlattığınız metin ve sorduğunuz sorular yalnızca cevap üretmek için yapay zekâya gönderilir. İsterseniz soruları tek tek cevaplayıp yapay zekâyı hiç kullanmadan listeyi alabilirsiniz.";
