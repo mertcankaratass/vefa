@@ -148,7 +148,7 @@ export const METINLER: Record<AdimKodu, AdimMetni> = {
     nereye: "SGK il müdürlüğü ya da sosyal güvenlik merkezi",
     neGotur: ["Kimlik", "Cenaze masraflarını gösteren belge (varsa)", "IBAN"],
     online: false,
-    ipucu: "2026 yılı için 4/a ve 4/b sigortalılarda tutar 6.398 TL.", // mali müşavir teyidi; her yıl güncellenir
+    ipucu: "Tutar her yıl güncellenir; güncel cenaze ödeneği tutarını SGK'dan öğrenebilirsiniz.", // kesin tutar resmi duyurudan doğrulanmadığı için yazılmadı
   },
 
   DUL_AYLIGI: {

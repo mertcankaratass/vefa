@@ -129,7 +129,8 @@ function secim<T extends string>(deger: unknown, izinli: readonly T[]): T | B {
 
 // Model sözlük dışı bir eş anlamlı yazarsa ("abim", "dayım", "kocam") kod sözlükteki karşılığına çevirir.
 const ES_ANLAMLI: Record<string, string> = {
-  abim: "kardesim", ablam: "kardesim", kizkardesim: "kardesim", erkekkardesim: "kardesim",
+  abim: "kardesim", ablam: "kardesim", agabeyim: "kardesim", kizkardesim: "kardesim", erkekkardesim: "kardesim",
+  kayinbabam: "kayinpederim", kayinanam: "kayinvalidem",
   oglum: "cocugum", kizim: "cocugum", kocam: "esim", karim: "esim", hanimim: "esim", beyim: "esim",
   kaynanam: "kayinvalidem", kayinbiraderim: "esimin_kardesi", baldizim: "esimin_kardesi",
   gorumcem: "esimin_kardesi", yengem: "yengem_veya_enistem", enistem: "yengem_veya_enistem",
@@ -518,21 +519,23 @@ export function gelemeyeniDuzelt(m: ModelCikti, metin: string): ModelCikti {
   return kesin && kesin !== m.gelemeyenMirasci ? { ...m, gelemeyenMirasci: kesin } : m;
 }
 
-// "3 kardeşiz", "tek çocuğum": vefat eden kullanıcının ebeveyniyse çocuk sayısı metinden kesin.
+// "3 kardeşiz": vefat eden kullanıcının ebeveyniyse çocuk sayısı metinden kesin.
 // (Model "3 kardeşiz"i bazen "kullanıcı + 3" diye okuyor.) Yalnızca bu yakınlıkta uygulanır;
 // kardeş vefatında "üç kardeştik" vefat edeni de içerdiği için anlamı farklıdır.
+// "Tek çocuğum" bilerek YOK: "Benim tek çocuğum üniversitede" kullanıcının kendi çocuğu olabilir.
 const SAYI_KELIMESI: Record<string, number> = {
   iki: 2, "üç": 3, uc: 3, "dört": 4, dort: 4, "beş": 5, bes: 5, "altı": 6, alti: 6, yedi: 7, sekiz: 8,
 };
 const KARDES_SAYISI = /(?<!\p{L})(\d{1,2}|iki|üç|uc|dört|dort|beş|bes|altı|alti|yedi|sekiz) karde[şs](?:iz|tik|ik)(?!\p{L})/u;
-const TEK_COCUK = /(?<!\p{L})tek [çc]ocu[ğg]u(?:z|m)(?!\p{L})/u;
 
 export function cocukSayisiniDuzelt(m: ModelCikti, metin: string): ModelCikti {
   if (m.vefatEden !== "babam" && m.vefatEden !== "annem") return m;
-  const kucuk = metin.toLocaleLowerCase("tr-TR");
-  const eslesme = kucuk.match(KARDES_SAYISI);
-  const sayi = eslesme ? (SAYI_KELIMESI[eslesme[1]] ?? Number(eslesme[1])) : TEK_COCUK.test(kucuk) ? 1 : null;
-  if (!sayi) return m;
+  const eslesme = metin.toLocaleLowerCase("tr-TR").match(KARDES_SAYISI);
+  if (!eslesme) return m;
+  const toplam = SAYI_KELIMESI[eslesme[1]] ?? Number(eslesme[1]);
+  // "Üç kardeştik, ablam da vefat etti": toplam vefat etmiş kardeşleri de içerir, onlar düşülür.
+  const olen = m.kisiler.filter((k) => k.kim === "kardesim" && k.hayatta === false).reduce((t, k) => t + k.sayi, 0);
+  const sayi = Math.max(1, toplam - olen); // hayattaki çocuklar (kullanıcı dahil)
   // Kullanıcı da çocuklardan biri: hayattaki "kardeşim" toplamı en fazla sayi − 1 olabilir.
   let kalan = sayi - 1;
   const kisiler = m.kisiler.flatMap((k) => {
@@ -544,20 +547,37 @@ export function cocukSayisiniDuzelt(m: ModelCikti, metin: string): ModelCikti {
   return { ...m, cocukSayisi: sayi, kisiler };
 }
 
-// Yeğen/torun: kullanıcıyı vefat edene bağlayan anne ya da babanın vefat ettiği metinde açıkça
-// yazıyorsa ("Annem üç yıl önce ölmüştü") kod kesinleştirir. Bu kişi mirasçılığı doğrudan belirler.
-const OLUM = /(öldü|ölmüş|vefat|kaybett|rahmetli|hayatta değil)/u;
+// Yeğen/torun: kullanıcıyı vefat edene bağlayan anne ya da babanın KENDİSİNİN vefat ettiği metinde
+// açıkça yazıyorsa ("Annem üç yıl önce ölmüştü", "Annemi de kaybettik") kod kesinleştirir.
+// Dar tutuldu: "Annem tek kardeşini kaybetti" (annem hayatta!) eşleşmemeli. Bu yüzden:
+//   - özne hali ("annem") yalnızca kendi ölümünü anlatan fiillerle: öldü, vefat etti, hayatını kaybetti...
+//     ("kaybetti" tek başına sayılmaz: annem birini kaybetmiş olabilir);
+//   - yan cümlede başka bir akraba geçiyorsa ("annem dayımın vefat ettiğini duydu") kural uygulanmaz;
+//   - nesne hali ("annemi ... kaybettik") anneyi kaybettiklerini anlatır, sayılır.
+const KENDI_OLUMU = /(öldü|ölmüş|vefat et(?:ti|miş)|hayatını kaybett|hayatta değil)/u;
+const BASKA_AKRABA = /(dayı|teyze|amca|hala|anneanne|babaanne|dede|karde[şs]|abi|abla|kuzen)/u;
+
+function ebeveynVefatEtmisMi(metin: string, kelime: "annem" | "babam"): boolean {
+  const ozne = new RegExp(String.raw`(?<!\p{L})${kelime}(?!\p{L})`, "u");
+  const nesne = new RegExp(String.raw`(?<!\p{L})${kelime === "annem" ? "annemi" : "babam[ıi]"}(?!\p{L})`, "u");
+  // Cümleleri virgülden de böl: "Annem de vefat etmişti, teyzemin başka kardeşi yok" iki ayrı yan cümle.
+  return metin
+    .toLocaleLowerCase("tr-TR")
+    .split(/[.!?\n,;]+/)
+    .some((c) => {
+      if (nesne.test(c) && /kaybett/u.test(c)) return true;
+      if (/(?<!\p{L})rahmetli\s/u.test(c) && ozne.test(c) && !BASKA_AKRABA.test(c)) return true;
+      return ozne.test(c) && KENDI_OLUMU.test(c) && !BASKA_AKRABA.test(c);
+    });
+}
 
 export function ebeveyniDuzelt(m: ModelCikti, metin: string): ModelCikti {
   const yakinlik = m.vefatEden === "bilinmiyor" ? null : YAKINLIK[m.vefatEden];
   if (yakinlik !== "yegen" && yakinlik !== "torun") return m;
   const taraf = tarafBul(m.vefatEden, m.kisiler);
   if (!taraf) return m;
-  const kelime: Kim = taraf === "anne" ? "annem" : "babam";
-  const kalip = new RegExp(String.raw`(?<!\p{L})${kelime}(?!\p{L})`, "u");
-  // Cümleleri virgülden de böl: "Annem de vefat etmişti, teyzemin başka kardeşi yok" iki ayrı yan cümle.
-  const yanCumleler = metin.toLocaleLowerCase("tr-TR").split(/[.!?\n,;]+/);
-  if (!yanCumleler.some((c) => kalip.test(c) && OLUM.test(c))) return m;
+  const kelime: "annem" | "babam" = taraf === "anne" ? "annem" : "babam";
+  if (!ebeveynVefatEtmisMi(metin, kelime)) return m;
   const kisiler = m.kisiler.some((k) => k.kim === kelime)
     ? m.kisiler.map((k) => (k.kim === kelime ? { ...k, hayatta: false as const } : k))
     : [...m.kisiler, { kim: kelime, hayatta: false as const, sayi: 1, cocukSayisi: 0 }];

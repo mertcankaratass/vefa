@@ -71,9 +71,15 @@ export function puanla(b: Beklenen, sonuc: CikarCevap): AlanSonucu[] {
     ekle("borc", b.borc, gelen, b.borc === "eksik" ? gelen === "eksik" && eksikMi("borclar") : gelen === b.borc);
   }
 
-  // En önemli ölçüt: mirasçılar
-  const beklenenM = [...b.mirascilar].sort();
-  const gelenM = mirascilariHesapla(c);
+  // En önemli ölçüt: mirasçılar. İsimsiz kardeş/çocukların sırası (c2 mi c3 mü) anlatıma göre
+  // değişebildiği için kimlikler sadeleştirilir: eş/anne/baba aynen, kullanıcı "SEN", diğerleri "x".
+  const sadelestir = (liste: [string, string][], takipId: string | null | undefined) =>
+    liste
+      .map(([id, pay]) => [["es", "anne", "baba"].includes(id) ? id : id === takipId ? "SEN" : "x", pay])
+      .sort();
+  const beklenenM = sadelestir(b.mirascilar, b.takipEden.kisiId);
+  const ham = mirascilariHesapla(c);
+  const gelenM = ham === "karmasik" ? "karmasik" : sadelestir(ham, c.takipEden?.kisiId);
   ekle("MIRASCILAR", beklenenM, gelenM, esit(gelenM, beklenenM));
   return sonuclar;
 }

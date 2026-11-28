@@ -1,4 +1,4 @@
-# Ölçüm sonucu: "Anlatarak başla"
+﻿# Ölçüm sonucu: "Anlatarak başla"
 
 Tarih: 2026-11-28 15:20 · Model: openai/gpt-oss-120b (yedek gpt-oss-20b) · Hikâye: 20
 
@@ -61,5 +61,19 @@ Tarih: 2026-11-28 15:20 · Model: openai/gpt-oss-120b (yedek gpt-oss-20b) · Hik
 | 01 Kaya Dayı (demo) | es | `"eksik"` | `{"var":false,"hayatta":false}` |
 | 08 Torun, dede | evdeKalanVar | `true` | `"eksik"` |
 | 14 Anne, baba önceden vefat | calismaDurumu | `"calismiyor"` | `"eksik"` |
+
+## Ek: PR incelemesinden gelen kenar durumlar (2026-11-28 15:45, ayrı çalıştırma)
+
+Ekip incelemesinde bulunan üç cümle 21-23 olarak sete eklendi ve kurallar düzeltildikten sonra çalıştırıldı:
+
+| Hikâye | Alan | Mirasçılar |
+|---|---|---|
+| 17 Geçmişte yurt dışı (tuzak) | 5/5 | ✓ |
+| 21 'Annem tek kardeşini kaybetti' (annem hayatta) | 6/6 | ✓ |
+| 22 'Üç kardeştik, ablam vefat etti' | 2/2 | ✓ |
+| 23 'Benim tek çocuğum' (kullanıcının çocuğu) | 3/3 | ✓ |
+
+23 hikâyenin tamamı tek seferde yeniden çalıştırılamadı: Groq ücretsiz katmanında ana modelin
+günlük token sınırı (200 bin) aynı gün yapılan ölçümlerle doldu.
 
 Not: Yapay zekânın çıkardığı her bilgi, liste oluşmadan önce onay ekranında kullanıcıya gösterilir ve düzeltilebilir.

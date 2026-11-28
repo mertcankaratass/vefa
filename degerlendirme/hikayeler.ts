@@ -294,4 +294,37 @@ export const HIKAYELER: OlcumHikayesi[] = [
       mirascilar: [["es", "1/4"], ["c1", "1/4"], ["c2", "1/4"], ["c3", "1/4"]],
     },
   },
+  // ── Mert Can'ın bulduğu kenar durumlar (PR incelemesi) ──
+  {
+    ad: "21 'Annem tek kardeşini kaybetti' (annem hayatta)",
+    kaynak: "sentetik",
+    metin:
+      "Dayım vefat etti. Annem tek kardeşini kaybetti, çok üzgün. Anneannem hayatta, dedem yıllar önce öldü. " +
+      "Dayım bekârdı, çocuğu yoktu.",
+    beklenen: {
+      takipEden: { kisiId: "k1-c1", yakinlik: "yegen" },
+      es: { var: false, hayatta: false }, anne: true, baba: false, kardesler: [[true, 1]], cocuklar: [],
+      mirascilar: [["anne", "1/2"], ["k1", "1/2"]],
+    },
+  },
+  {
+    ad: "22 'Üç kardeştik, ablam vefat etti'",
+    kaynak: "sentetik",
+    metin: "Babam vefat etti. Üç kardeştik, ablam geçen yıl vefat etti, çocuğu yoktu. Annem hayatta.",
+    beklenen: {
+      takipEden: { kisiId: "c1", yakinlik: "cocuk" },
+      es: { var: true, hayatta: true },
+      mirascilar: [["es", "1/4"], ["c1", "3/8"], ["c2", "3/8"]],
+    },
+  },
+  {
+    ad: "23 'Benim tek çocuğum' (kullanıcının çocuğu)",
+    kaynak: "sentetik",
+    metin: "İki kardeşim var. Benim tek çocuğum üniversitede. Babam geçen hafta vefat etti, annem hayatta.",
+    beklenen: {
+      takipEden: { kisiId: "c1", yakinlik: "cocuk" },
+      es: { var: true, hayatta: true }, cocuklar: [[true, 0], [true, 0], [true, 0]],
+      mirascilar: [["es", "1/4"], ["c1", "1/4"], ["c2", "1/4"], ["c3", "1/4"]],
+    },
+  },
 ];

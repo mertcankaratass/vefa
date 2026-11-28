@@ -24,7 +24,9 @@ type Saglayici = "groq" | "yerel";
 const AYARLAR: Record<Saglayici, { url: string; modeller: string[] }> = {
   groq: {
     url: "https://api.groq.com/openai/v1/chat/completions",
-    modeller: ["openai/gpt-oss-120b", "openai/gpt-oss-20b"], // ana, yedek
+    // ana, yedek, ikinci yedek. Ücretsiz katmanda her modelin dakikalık (8 bin) ve GÜNLÜK (200 bin)
+    // token sınırı ayrı; biri dolunca sıradaki cevap verir.
+    modeller: ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"],
   },
   yerel: { url: "http://localhost:11434/v1/chat/completions", modeller: ["vefa-cikar"] },
 };

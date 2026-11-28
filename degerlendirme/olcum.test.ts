@@ -4,7 +4,10 @@
 //   npx vitest run --config degerlendirme/vitest.config.mts
 //
 // .env.local'daki LLM_API_KEY kullanılır. Groq'un dakikalık sınırı için istekler arasında beklenir
-// (20 hikâye ~4 dakika). Sunumdan hemen önce ÇALIŞTIRMAYIN: kotayı doldurup demoyu etkileyebilir.
+// (23 hikâye ~8 dakika). ⚠️ Bir tam ölçüm ~85 bin token harcar; Groq ücretsiz katmanında ana modelin
+// GÜNLÜK sınırı 200 bin token. Günde en fazla bir kez, sunumdan önceki gün ÇALIŞTIRMAYIN.
+// Yalnızca bazı hikâyeler için: OLCUM_SADECE="17,22" (PowerShell: $env:OLCUM_SADECE="17,22").
+// Not: OLCUM_SADECE ile çalıştırınca SONUC.md yalnızca o hikâyeleri gösterir.
 // Sonuçlar degerlendirme/SONUC.md dosyasına yazılır.
 
 import { existsSync, writeFileSync } from "node:fs";
@@ -16,15 +19,19 @@ import { puanla, type AlanSonucu } from "./puanla";
 
 const ENV = path.resolve(".env.local");
 if (existsSync(ENV)) process.loadEnvFile(ENV);
-const BEKLEME_MS = Number(process.env.OLCUM_BEKLEME_MS ?? 9000);
+// Talimat ~3 bin token; Groq ücretsiz katmanı model başına dakikada 8 bin token. 20 sn aralık güvenli.
+const BEKLEME_MS = Number(process.env.OLCUM_BEKLEME_MS ?? 20000);
 const ADET = Number(process.env.OLCUM_ADET ?? HIKAYELER.length);
+// Yalnızca bazı hikâyeler: OLCUM_SADECE="17,21,22" (ad başındaki numaralar)
+const SADECE = process.env.OLCUM_SADECE?.split(",").map((s) => s.trim().padStart(2, "0"));
 
 const yuzde = (a: number, b: number) => (b === 0 ? "-" : `%${Math.round((100 * a) / b)}`);
 
 test.skipIf(!process.env.LLM_API_KEY)("ölçüm seti (gerçek model)", async () => {
   const satirlar: { ad: string; kaynak: string; sonuclar: AlanSonucu[]; ms: number }[] = [];
 
-  for (const [i, h] of HIKAYELER.slice(0, ADET).entries()) {
+  const secilen = SADECE ? HIKAYELER.filter((h) => SADECE.includes(h.ad.slice(0, 2))) : HIKAYELER.slice(0, ADET);
+  for (const [i, h] of secilen.entries()) {
     if (i > 0) await new Promise((r) => setTimeout(r, BEKLEME_MS));
     const t0 = Date.now();
     const sonuc = await hikayedenCikar(h.metin);
