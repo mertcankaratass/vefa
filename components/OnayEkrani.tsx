@@ -50,7 +50,7 @@ function Secim<T extends string | boolean | number>({
 
 const EVET_HAYIR: [boolean, string][] = [[true, "Evet"], [false, "Hayır"]];
 const VAR_YOK_BILMIYORUM: [EvetHayirBilinmiyor, string][] = [["evet", "Var"], ["hayir", "Yok"], ["bilinmiyor", "Bilmiyorum"]];
-const SAYILAR: [number, string][] = [0, 1, 2, 3, 4, 5, 6].map((n) => [n, String(n)]);
+const SAYILAR: [number, string][] = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => [n, String(n)]);
 
 export function OnayEkrani({
   cevaplar,
@@ -84,8 +84,18 @@ export function OnayEkrani({
       </Soru>
     ),
     cocuklar: (
-      <Soru etiket={yakinlik === "cocuk" || yakinlik === "torun" ? "Sizin ve anne/babanız dışında hayatta başka kaç çocuğu var?" : "Hayatta kaç çocuğu var?"}>
-        <Secim deger={e.digerCocukSayisi} secenekler={SAYILAR} onSec={(v) => g({ digerCocukSayisi: v })} />
+      <Soru
+        etiket={
+          yakinlik === "cocuk" ? "Sizinle birlikte hayatta kaç çocuğu var?"
+          : yakinlik === "torun" ? "Sizin anne/babanız dışında hayatta kaç çocuğu var?"
+          : "Hayatta kaç çocuğu var?"
+        }
+      >
+        <Secim
+          deger={e.cocukSayisi}
+          secenekler={yakinlik === "cocuk" ? SAYILAR.filter(([n]) => n >= 1) : SAYILAR}
+          onSec={(v) => g({ cocukSayisi: v })}
+        />
       </Soru>
     ),
     anne: (
@@ -102,11 +112,15 @@ export function OnayEkrani({
       <Soru
         etiket={
           yakinlik === "yegen" ? "Sizin anne/babanız dışında hayatta kaç kardeşi var?"
-          : yakinlik === "kardes" ? "Sizin dışınızda hayatta kaç kardeşi var?"
+          : yakinlik === "kardes" ? "Sizinle birlikte hayatta kaç kardeşi var?"
           : "Hayatta kaç kardeşi var?"
         }
       >
-        <Secim deger={e.digerKardesSayisi} secenekler={SAYILAR} onSec={(v) => g({ digerKardesSayisi: v })} />
+        <Secim
+          deger={e.kardesSayisi}
+          secenekler={yakinlik === "kardes" ? SAYILAR.filter(([n]) => n >= 1) : SAYILAR}
+          onSec={(v) => g({ kardesSayisi: v })}
+        />
       </Soru>
     ),
     calismaDurumu: (

@@ -27,10 +27,12 @@ export type EksikCevaplar = {
   es?: "yok" | "hayatta" | "vefat";
   anne?: boolean;
   baba?: boolean;
-  // Ağaçta zaten olanlara ek olarak hayattaki çocuk / kardeş sayısı
-  // (kullanıcı ve kullanıcının anne-babası zaten ağaçta, onlar sayılmaz)
-  digerCocukSayisi?: number;
-  digerKardesSayisi?: number;
+  // Hayattaki çocuk / kardeş sayısı, ekrandaki soruyla aynı anlamda:
+  //   kullanıcı o gruptaysa (vefat edenin çocuğu / kardeşi) kendisi DAHİL,
+  //   kullanıcının anne-babası o gruptaysa (torun / yeğen) anne-babası HARİÇ.
+  // Ağaç bu sayıya eşitlenir; kullanıcının dalı her zaman korunur.
+  cocukSayisi?: number;
+  kardesSayisi?: number;
   calismaDurumu?: Cevaplar["calismaDurumu"];
   vefatSekli?: Cevaplar["vefatSekli"];
   ev?: boolean;
@@ -65,10 +67,10 @@ export function bilinmeyenAlanlar(kismi: Partial<Cevaplar>, eksikAlanlar: string
 const GEREKEN: Record<SorulabilenAlan, (keyof EksikCevaplar)[]> = {
   vefatTarihi: ["vefatTarihi"],
   es: ["es"],
-  cocuklar: ["digerCocukSayisi"],
+  cocuklar: ["cocukSayisi"],
   anne: ["anne"],
   baba: ["baba"],
-  kardesler: ["digerKardesSayisi"],
+  kardesler: ["kardesSayisi"],
   calismaDurumu: ["calismaDurumu"],
   vefatSekli: ["vefatSekli"],
   varliklar: ["ev", "arac"],
@@ -92,6 +94,15 @@ function ekle(kisiler: Kisi[], onEk: string, adet: number): Kisi[] {
   return [...kisiler, ...yeniler];
 }
 
+// Grubu (çocuklar / kardeşler) istenen sayıya eşitler. Kullanıcıyı ya da kullanıcının anne-babasını
+// içeren düğüm korunur; geri kalanlardan gerektiği kadarı hayatta olarak kalır, eksikler eklenir.
+function esitle(kisiler: Kisi[], onEk: string, takipId: string | null, digerSayisi: number): Kisi[] {
+  const korunanMi = (k: Kisi) => k.id === takipId || k.cocuklar.some((x) => x.id === takipId);
+  const korunan = kisiler.filter(korunanMi);
+  const kalan = kisiler.filter((k) => !korunanMi(k)).slice(0, Math.max(0, digerSayisi)).map((k) => ({ ...k, hayatta: true }));
+  return ekle([...korunan, ...kalan], onEk, Math.max(0, digerSayisi - kalan.length));
+}
+
 /** Onay ekranında verilen cevapları cevaplara işler. Cevaplanmayan alanlara dokunmaz. */
 export function eksikleriUygula(c: Cevaplar, e: EksikCevaplar): Cevaplar {
   const y: Cevaplar = structuredClone(c);
@@ -100,8 +111,14 @@ export function eksikleriUygula(c: Cevaplar, e: EksikCevaplar): Cevaplar {
   if (e.es) y.es = { ...y.es, var: e.es !== "yok", hayatta: e.es === "hayatta" };
   if (e.anne !== undefined) y.anne = { ...y.anne, hayatta: e.anne };
   if (e.baba !== undefined) y.baba = { ...y.baba, hayatta: e.baba };
-  if (e.digerCocukSayisi) y.cocuklar = ekle(y.cocuklar, "c", e.digerCocukSayisi);
-  if (e.digerKardesSayisi) y.kardesler = ekle(y.kardesler, "k", e.digerKardesSayisi);
+  const takipId = y.takipEden.kisiId;
+  const yak = y.takipEden.yakinlik;
+  if (e.cocukSayisi !== undefined) {
+    y.cocuklar = esitle(y.cocuklar, "c", takipId, e.cocukSayisi - (yak === "cocuk" ? 1 : 0));
+  }
+  if (e.kardesSayisi !== undefined) {
+    y.kardesler = esitle(y.kardesler, "k", takipId, e.kardesSayisi - (yak === "kardes" ? 1 : 0));
+  }
   if (e.calismaDurumu) y.calismaDurumu = e.calismaDurumu;
   if (e.vefatSekli) y.vefatSekli = e.vefatSekli;
   if (e.ev !== undefined) y.varliklar = { ...y.varliklar, ev: e.ev };

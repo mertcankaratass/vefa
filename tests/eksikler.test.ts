@@ -44,8 +44,35 @@ describe("tumuCevaplandiMi", () => {
 describe("eksikleriUygula", () => {
   it("orijinali değiştirmez", () => {
     const once = JSON.stringify(KAYA_CEVAPLAR);
-    eksikleriUygula(KAYA_CEVAPLAR, { es: "hayatta", digerCocukSayisi: 2 });
+    eksikleriUygula(KAYA_CEVAPLAR, { es: "hayatta", cocukSayisi: 2 });
     expect(JSON.stringify(KAYA_CEVAPLAR)).toBe(once);
+  });
+
+  it("kullanıcı çocuksa sayı kendisi dahil: ağaçtaki iki çocuk 'iki' denince aynı kalır", () => {
+    const c0 = {
+      ...KAYA_CEVAPLAR,
+      kardesler: [],
+      cocuklar: [
+        { id: "c1", hayatta: true, cocuklar: [] },
+        { id: "c2", hayatta: true, cocuklar: [] },
+      ],
+      takipEden: { kisiId: "c1", yakinlik: "cocuk" as const },
+    };
+    expect(eksikleriUygula(c0, { cocukSayisi: 2 }).cocuklar.map((k) => k.id)).toEqual(["c1", "c2"]);
+    expect(eksikleriUygula(c0, { cocukSayisi: 3 }).cocuklar.map((k) => k.id)).toEqual(["c1", "c2", "c3"]);
+    expect(eksikleriUygula(c0, { cocukSayisi: 1 }).cocuklar.map((k) => k.id)).toEqual(["c1"]);
+  });
+
+  it("torunsa kullanıcının ebeveyni korunur, sayı onun dışındakiler", () => {
+    const c0 = {
+      ...KAYA_CEVAPLAR,
+      kardesler: [],
+      cocuklar: [{ id: "c1", hayatta: false, cocuklar: [{ id: "c1-c1", hayatta: true, cocuklar: [] }] }],
+      takipEden: { kisiId: "c1-c1", yakinlik: "torun" as const },
+    };
+    const c = eksikleriUygula(c0, { cocukSayisi: 1 });
+    expect(c.cocuklar.map((k) => k.id)).toEqual(["c1", "c2"]);
+    expect(c.cocuklar[0].hayatta).toBe(false);
   });
 
   it("eş: yok / hayatta / vefat", () => {
@@ -60,23 +87,23 @@ describe("eksikleriUygula", () => {
     expect(c.baba.hayatta).toBe(true);
   });
 
-  it("çocuklar: hayattaki ek çocuklar eklenir, kimlikler çakışmaz", () => {
-    const c = eksikleriUygula(KAYA_CEVAPLAR, { digerCocukSayisi: 2 });
+  it("çocuklar: kullanıcı ağaçta değilse sayı kadar hayatta çocuk olur", () => {
+    const c = eksikleriUygula(KAYA_CEVAPLAR, { cocukSayisi: 2 });
     expect(c.cocuklar.map((k) => k.id)).toEqual(["c1", "c2"]);
     expect(c.cocuklar.every((k) => k.hayatta)).toBe(true);
   });
 
-  it("kardeşler: kullanıcının dalı korunur, ek kardeşler sonraki kimlikle eklenir", () => {
-    const c = eksikleriUygula(KAYA_CEVAPLAR, { digerKardesSayisi: 1 });
+  it("kardeşler (yeğen): kullanıcının dalı korunur, sayı onun dışındakiler", () => {
+    const c = eksikleriUygula(KAYA_CEVAPLAR, { kardesSayisi: 1 });
     expect(c.kardesler.map((k) => k.id)).toEqual(["k1", "k2"]);
     expect(c.kardesler[0].cocuklar[0].id).toBe("k1-c1");
     expect(c.takipEden.kisiId).toBe("k1-c1");
   });
 
-  it("sıfır ek kişi hiçbir şey eklemez", () => {
-    const c = eksikleriUygula(KAYA_CEVAPLAR, { digerCocukSayisi: 0, digerKardesSayisi: 0 });
+  it("sıfır: korunan dal dışında kimse kalmaz", () => {
+    const c = eksikleriUygula(KAYA_CEVAPLAR, { cocukSayisi: 0, kardesSayisi: 0 });
     expect(c.cocuklar).toHaveLength(0);
-    expect(c.kardesler).toHaveLength(1);
+    expect(c.kardesler.map((k) => k.id)).toEqual(["k1"]);
   });
 
   it("borç: yok / var / bilinmiyor", () => {
