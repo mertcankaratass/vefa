@@ -26,7 +26,6 @@ const UNVAN_EKLERI = "ın|in|un|ün|a|e|ı|i|u|ü|la|le|da|de|dan|den";
 // Regex literal yerine RegExp: tsconfig hedefi ES2017 ve TypeScript bu sözdizimini
 // (lookbehind, \p{...}) o hedefte kabul etmiyor; Node çalışma anında destekliyor.
 const ISIM_KALIBI = String.raw`(?<!\p{L})\p{Lu}\p{Ll}+\s+(?:Hanım|Bey)(?=(?:${UNVAN_EKLERI})?(?!\p{L}))`;
-const YER_TUTUCU_KALIBI = String.raw`\[KİŞİ_\d+\]`;
 
 // ── Metni temizleme ─────────────────────────────────────────────────────────
 
@@ -92,10 +91,19 @@ export function maskele(metin: string, mevcut?: MaskeHaritasi): MaskeSonucu {
   return { yeni, harita };
 }
 
+// Model yer tutucuyu her zaman aynen yazmıyor: "[KİŞİ_1]" yerine "KİŞİ_1", "KISI_1", "Kişi_1",
+// "[KİŞİ 1]" görülebiliyor (canlı testte "KİŞİ_1" görüldü). Hepsi aynı numaraya eşlenir.
+// Köşeli parantez varsa içindeki boşluklar yutulur; yoksa çevredeki boşluklara dokunulmaz.
+const KISI = "K[İIi][ŞşSs][İIi]";
+const ESNEK_YER_TUTUCU = new RegExp(
+  String.raw`\[\s*${KISI}[_\s]?(\d{1,3})\s*\]|(?<!\p{L})${KISI}[_ ]?(\d{1,3})(?!\d)`,
+  "gu",
+);
+
 /** Metindeki yer tutucuları asıl ifadelere geri çevirir. Bilinmeyen yer tutucu olduğu gibi kalır. */
 export function geriCevir(metin: string, harita: MaskeHaritasi): string {
   if (harita.size === 0) return metin;
-  return metin.replace(new RegExp(YER_TUTUCU_KALIBI, "gu"), (yt) => harita.get(yt) ?? yt);
+  return metin.replace(ESNEK_YER_TUTUCU, (yt, no1?: string, no2?: string) => harita.get(`[KİŞİ_${no1 ?? no2}]`) ?? yt);
 }
 
 /**
