@@ -34,10 +34,13 @@ export type MaskeSonucu = { yeni: string; harita: MaskeHaritasi };
 /**
  * "Ad Hanım" / "Ad Bey" kalıplarını [KİŞİ_n] ile değiştirir.
  * Aynı ifade her geçtiğinde aynı yer tutucuyu alır.
+ * `mevcut` verilirse numaralandırma oradan devam eder ve harita genişletilir
+ * (ör. /api/sor'da önce mirasçı isimleri, sonra soru maskelenir).
  */
-export function maskele(metin: string): MaskeSonucu {
-  const harita: MaskeHaritasi = new Map();
+export function maskele(metin: string, mevcut?: MaskeHaritasi): MaskeSonucu {
+  const harita: MaskeHaritasi = mevcut ?? new Map();
   const tersHarita = new Map<string, string>(); // asıl ifade → yer tutucu
+  for (const [yt, asil] of harita) tersHarita.set(asil, yt);
   const yeni = metin.replace(new RegExp(ISIM_KALIBI, "gu"), (tam) => {
     // "Ayten  Hanım" ile "Ayten Hanım" aynı kişi sayılsın.
     const anahtar = tam.replace(/\s+/g, " ");
