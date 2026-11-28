@@ -452,8 +452,8 @@ describe("ölçüm setinden çıkan düzeltmeler", () => {
     "Rahmetli annem bunu görmedi.",
     "Annem de geçen yıl vefat etti.",
     "Annem hayatta değil.",
-  ])("ebeveynin kendi ölümü sayılır: %s", (metin) => {
-    const m = modelCiktisiniDogrula(ham({ vefatEden: "anneannem", kisiler: [{ kim: "annem", hayatta: true }] }))!;
+  ])("model bilmiyorsa ebeveynin kendi ölümü sayılır: %s", (metin) => {
+    const m = modelCiktisiniDogrula(ham({ vefatEden: "anneannem", kisiler: [{ kim: "annem", hayatta: "bilinmiyor" }] }))!;
     expect(ebeveyniDuzelt(m, `Anneannem vefat etti. ${metin}`).kisiler.find((k) => k.kim === "annem")?.hayatta).toBe(false);
   });
 
@@ -461,9 +461,15 @@ describe("ölçüm setinden çıkan düzeltmeler", () => {
     "Annem tek kardeşini kaybetti.",
     "Annem dayımın vefat ettiğini duyunca yıkıldı.",
     "Annemin abisi vefat etti.",
-  ])("başkasının ölümü ebeveyne yazılmaz: %s", (metin) => {
-    const m = modelCiktisiniDogrula(ham({ vefatEden: "dayim", kisiler: [{ kim: "annem", hayatta: true }] }))!;
-    expect(ebeveyniDuzelt(m, `Dayım vefat etti. ${metin}`).kisiler.find((k) => k.kim === "annem")?.hayatta).toBe(true);
+    "Annem öldüğünü öğrendi.", // Mahmut'un örneği: "öldüğünü" başkasının ölümü
+  ])("başkasının ölümü ebeveyne yazılmaz (model bilmese de): %s", (metin) => {
+    const m = modelCiktisiniDogrula(ham({ vefatEden: "dayim", kisiler: [{ kim: "annem", hayatta: "bilinmiyor" }] }))!;
+    expect(ebeveyniDuzelt(m, `Dayım vefat etti. ${metin}`).kisiler.find((k) => k.kim === "annem")?.hayatta).not.toBe(false);
+  });
+
+  it("modelin kesin cevabı ezilmez: model 'annem hayatta' dediyse ölüm cümlesi olsa da dokunulmaz", () => {
+    const m = modelCiktisiniDogrula(ham({ vefatEden: "anneannem", kisiler: [{ kim: "annem", hayatta: true }] }))!;
+    expect(ebeveyniDuzelt(m, "Anneannem vefat etti. Annem de vefat etti.").kisiler[0].hayatta).toBe(true);
   });
 
   it("'Üç kardeştik, ablam vefat etti': vefat eden abla toplamdan düşülür, hayali 4. çocuk yok, paylar 1/3 değil eş+2", () => {
@@ -513,11 +519,18 @@ describe("ölçüm setinden çıkan düzeltmeler", () => {
     ["Köyde iki arsası vardı.", true],
     ["Babamın tarlası var.", true],
     ["Tapusu babamın üzerine.", true],
-    ["Kendi dükkanı vardı.", false], // dükkân kiralık olabilir; model karar verir
-    ["Arabası vardı.", false],
-  ])("taşınmaz metinden: %s → ev %s", (metin, beklenen) => {
-    const m = modelCiktisiniDogrula(ham({ vefatEden: "babam", ev: false }))!;
+    ["Arsası yoktu.", "bilinmiyor"], // Mahmut'un örneği: olumsuz
+    ["Tarlayı yıllar önce sattı.", "bilinmiyor"],
+    ["Kendi dükkanı vardı.", "bilinmiyor"], // dükkân kiralık olabilir; model karar verir
+    ["Arabası vardı.", "bilinmiyor"],
+  ])("model bilmiyorsa taşınmaz metinden: %s → ev %s", (metin, beklenen) => {
+    const m = modelCiktisiniDogrula(ham({ vefatEden: "babam", ev: "bilinmiyor" }))!;
     expect(tasinmaziDuzelt(m, metin as string).ev).toBe(beklenen);
+  });
+
+  it("taşınmaz: modelin kesin cevabı ezilmez", () => {
+    const m = modelCiktisiniDogrula(ham({ vefatEden: "babam", ev: false }))!;
+    expect(tasinmaziDuzelt(m, "Köyde iki arsası vardı.").ev).toBe(false);
   });
 
   it("talimat: arsa/tarla taşınmazdır, üniversitedeki 20 yaşındaki çocuk yetim aylığına girer", () => {

@@ -555,7 +555,8 @@ export function cocukSayisiniDuzelt(m: ModelCikti, metin: string): ModelCikti {
 //     ("kaybetti" tek başına sayılmaz: annem birini kaybetmiş olabilir);
 //   - yan cümlede başka bir akraba geçiyorsa ("annem dayımın vefat ettiğini duydu") kural uygulanmaz;
 //   - nesne hali ("annemi ... kaybettik") anneyi kaybettiklerini anlatır, sayılır.
-const KENDI_OLUMU = /(öldü|ölmüş|vefat et(?:ti|miş)|hayatını kaybett|hayatta değil)/u;
+// Fiiller tam kelime: "öldüğünü", "vefat ettiğini" (başkasının ölümünü anlatan yan cümleler) eşleşmez.
+const KENDI_OLUMU = /((?:öldü|ölmüştü|ölmüş|vefat etti|vefat etmişti|vefat etmiş)(?!\p{L})|hayatını kaybett|hayatta değil)/u;
 const BASKA_AKRABA = /(dayı|teyze|amca|hala|anneanne|babaanne|dede|karde[şs]|abi|abla|kuzen)/u;
 
 function ebeveynVefatEtmisMi(metin: string, kelime: "annem" | "babam"): boolean {
@@ -578,6 +579,10 @@ export function ebeveyniDuzelt(m: ModelCikti, metin: string): ModelCikti {
   const taraf = tarafBul(m.vefatEden, m.kisiler);
   if (!taraf) return m;
   const kelime: "annem" | "babam" = taraf === "anne" ? "annem" : "babam";
+  // Model bu kişi hakkında kesin bir şey söylediyse (hayatta / vefat) ona dokunulmaz;
+  // kural yalnızca model kişiyi hiç yazmadıysa ya da "bilinmiyor" dediyse çalışır.
+  const mevcut = m.kisiler.find((k) => k.kim === kelime);
+  if (mevcut && mevcut.hayatta !== "bilinmiyor") return m;
   if (!ebeveynVefatEtmisMi(metin, kelime)) return m;
   const kisiler = m.kisiler.some((k) => k.kim === kelime)
     ? m.kisiler.map((k) => (k.kim === kelime ? { ...k, hayatta: false as const } : k))
@@ -598,13 +603,19 @@ export function evdeKalaniDuzelt(m: ModelCikti, metin: string): ModelCikti {
   return m;
 }
 
-// Taşınmaz: tapu adımını belirler. Metinde arsa/tarla/tapu gibi açık bir taşınmaz geçiyorsa ev: true.
+// Taşınmaz: tapu adımını belirler. Model "bilinmiyor" derse ve metinde arsa/tarla/tapu gibi açık
+// bir taşınmaz OLUMSUZ olmayan bir yan cümlede geçiyorsa ev: true. Modelin kesin cevabı ezilmez.
 // ("dükkân" bilerek yok: kiralık olabilir; onu model ve onay ekranı belirler.)
 const TASINMAZ = /(?<!\p{L})(arsa|arsas[ıi]|tarla|tarlas[ıi]|taşınmaz|gayrimenkul|tapu)/u;
+const OLUMSUZ = /(?<!\p{L})(yok|yoktu|değil|olmadı|kalmadı|sattı|satmıştı|satıldı)(?!\p{L})/u;
 
 export function tasinmaziDuzelt(m: ModelCikti, metin: string): ModelCikti {
-  if (m.ev === true) return m;
-  return TASINMAZ.test(metin.toLocaleLowerCase("tr-TR")) ? { ...m, ev: true } : m;
+  if (m.ev !== "bilinmiyor") return m;
+  const varMi = metin
+    .toLocaleLowerCase("tr-TR")
+    .split(/[.!?\n,;]+/)
+    .some((c) => TASINMAZ.test(c) && !OLUMSUZ.test(c));
+  return varMi ? { ...m, ev: true } : m;
 }
 
 // ── Akış: maskele → model → doğrula → dönüştür ─────────────────────────────

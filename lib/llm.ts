@@ -113,9 +113,11 @@ async function tekCagri(
     } catch (e) {
       throw hata(e instanceof Error && e.name === "AbortError" ? "zaman_asimi" : "sunucu");
     }
-    const icerik = (veri as { choices?: { message?: { content?: unknown } }[] })?.choices?.[0]?.message
-      ?.content;
-    if (typeof icerik !== "string" || icerik.trim() === "") throw hata("bos_cevap");
+    const ham = (veri as { choices?: { message?: { content?: unknown } }[] })?.choices?.[0]?.message?.content;
+    // Qwen3 gibi "düşünen" modeller düşüncesini <think>...</think> içinde metne katabiliyor;
+    // JSON'ı ve ekrandaki cevabı bozmasın diye her durumda temizlenir.
+    const icerik = typeof ham === "string" ? ham.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<\/?think>/g, "").trim() : "";
+    if (icerik === "") throw hata("bos_cevap");
     return icerik;
   } finally {
     clearTimeout(zamanlayici);
@@ -154,6 +156,8 @@ export async function llmCagir(mesajlar: LlmMesaj[], secenek: LlmSecenek = {}): 
     if (secenek.json) govde.response_format = { type: "json_object" };
     // gpt-oss bir "düşünen" model: kısa düşünsün, hızlı cevap versin.
     if (saglayici === "groq" && model.startsWith("openai/gpt-oss")) govde.reasoning_effort = "low";
+    // Qwen3: düşünce metni cevaba karışmasın (Groq "reasoning_format"; 28.11.2026'da denendi, temiz çıktı).
+    if (saglayici === "groq" && model.startsWith("qwen/")) govde.reasoning_format = "hidden";
 
     // Ana model süreyi bitirmesin: yedeğe en az birkaç saniye kalsın.
     const buDenemeIcin = i < modeller.length - 1 ? Math.min(kalan, Math.max(kalan - 6_000, kalan * 0.6)) : kalan;
