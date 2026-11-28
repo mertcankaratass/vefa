@@ -1,7 +1,13 @@
 // Sahibi: Akif (C: Yapay zekâ + içerik)
 // /api/cikar: modelin ara formatı → Cevaplar. Model çağrılmaz; sahte model cevaplarıyla test edilir.
 import { describe, expect, it } from "vitest";
-import { cevaplaraDonustur, hikayedenCikar, modelCiktisiniDogrula } from "../app/api/cikar/cikar";
+import {
+  calismaDurumunuDuzelt,
+  cevaplaraDonustur,
+  gelemeyeniDuzelt,
+  hikayedenCikar,
+  modelCiktisiniDogrula,
+} from "../app/api/cikar/cikar";
 import { BOS_FORM, formdanCevaplar } from "../lib/agacKur";
 import { listeOlustur } from "../lib/listeOlustur";
 import { KAYA, KAYA_HIKAYE } from "../lib/ornekler";
@@ -264,6 +270,81 @@ describe("doğrulama ve dönüştürme ayrıntıları", () => {
   it("vefatEden 'bilinmiyor' ise hata döner (ekran soru akışına düşer)", () => {
     const m = modelCiktisiniDogrula(ham({ vefatEden: "bilinmiyor" }));
     expect(m && cevaplaraDonustur(m)).toEqual({ hata: "yakinlik_belirsiz" });
+  });
+});
+
+describe("calismaDurumunuDuzelt", () => {
+  const model = (calisma: string) => modelCiktisiniDogrula(ham({ vefatEden: "dayim", calisma }))!;
+
+  it("metinde 'işçi' geçiyorsa model 'memur' dese de isci olur (Kaya Dayı)", () => {
+    expect(calismaDurumunuDuzelt(model("memur"), KAYA_HIKAYE).calisma).toBe("isci");
+  });
+
+  it.each([
+    ["Babam devlet memuruydu.", "memur"],
+    ["Babam Bağ-Kur'luydu, dükkanı vardı.", "esnaf"],
+    ["Babam SSK emeklisiydi.", "emekli"],
+    ["Babam Bağ-Kur emeklisiydi.", "emekli"],
+    ["Fabrikada taşeron olarak çalışıyordu.", "isci"],
+  ])("tek kategori açıkça yazıyorsa onu kullanır: %s → %s", (metin, beklenen) => {
+    expect(calismaDurumunuDuzelt(model("bilinmiyor"), metin).calisma).toBe(beklenen);
+  });
+
+  it("'bireysel emeklilik' emekli sayılmaz, işçi düzeltmesi çalışır", () => {
+    const metin = "Dayım belediyede işçiydi, bireysel emeklilik birikimi de vardı.";
+    expect(calismaDurumunuDuzelt(model("memur"), metin).calisma).toBe("isci");
+  });
+
+  it("birden fazla kategori geçiyorsa ya da hiç geçmiyorsa modelin cevabına dokunmaz", () => {
+    expect(calismaDurumunuDuzelt(model("emekli"), "İşçi emeklisiydi.").calisma).toBe("emekli");
+    expect(calismaDurumunuDuzelt(model("memur"), "Belediyede çalışıyordu.").calisma).toBe("memur");
+  });
+
+  it("uçtan uca: model 'memur' dese de Kaya hikâyesinden isci çıkar", async () => {
+    const sonuc = await hikayedenCikar(KAYA_HIKAYE, async () => JSON.stringify(ham({ ...KAYA_MODEL, calisma: "memur" })));
+    expect("cevaplar" in sonuc && sonuc.cevaplar.calismaDurumu).toBe("isci");
+  });
+});
+
+describe("gelemeyeniDuzelt", () => {
+  const model = (gelemeyenMirasci: string) => modelCiktisiniDogrula(ham({ vefatEden: "dayim", gelemeyenMirasci }))!;
+
+  it("Kaya: 'notere gidemez' geçiyorsa model kaçırsa da yurt_ici", () => {
+    expect(gelemeyeniDuzelt(model("bilinmiyor"), KAYA_HIKAYE).gelemeyenMirasci).toBe("yurt_ici");
+  });
+
+  it("yurt dışı öncelikli: 'abim Almanya'da' → yurt_disi", () => {
+    expect(gelemeyeniDuzelt(model("yok"), "Abim Almanya'da yaşıyor, annem de yatalak.").gelemeyenMirasci).toBe("yurt_disi");
+  });
+
+  it("metinde ipucu yoksa modelin cevabına dokunmaz", () => {
+    expect(gelemeyeniDuzelt(model("yok"), "Babam vefat etti.").gelemeyenMirasci).toBe("yok");
+  });
+
+  // Mert Can'ın bulduğu yanlış eşleşmeler
+  it.each([
+    "Amcam Abdullah Bey'in oğlu da cenazeye geldi.",
+    "Anneannemin gözünde katarakt var ama evde kalıyor.",
+    "Dedem gençken Almanya'da çalışmıştı.",
+    "Babam yıllarca Almanya'da yaşıyordu, sonra döndü.",
+  ])("yurt dışı sayılmaz: %s", (metin) => {
+    expect(gelemeyeniDuzelt(model("yok"), metin).gelemeyenMirasci).toBe("yok");
+  });
+
+  it.each([
+    "Abim Almanya'da.",
+    "Kız kardeşim ABD'de yaşıyor.",
+    "Teyzem şimdi Katar'da çalışıyor.",
+    "Kardeşim yurt dışında, gelemez.",
+  ])("yurt dışı sayılır: %s", (metin) => {
+    expect(gelemeyeniDuzelt(model("yok"), metin).gelemeyenMirasci).toBe("yurt_disi");
+  });
+
+  it("uçtan uca: model gelemeyeni kaçırsa da Kaya'dan yurt_ici çıkar", async () => {
+    const sonuc = await hikayedenCikar(KAYA_HIKAYE, async () =>
+      JSON.stringify(ham({ ...KAYA_MODEL, gelemeyenMirasci: "bilinmiyor" })),
+    );
+    expect("cevaplar" in sonuc && sonuc.cevaplar.gelemeyenMirasci).toBe("yurt_ici");
   });
 });
 

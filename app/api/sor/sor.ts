@@ -151,7 +151,8 @@ Yanlış: "Dedeniz listede yok, tazminatı almaz."`
 
 SINIRLAR
 - YALNIZCA aşağıdaki ADIM BİLGİSİ'ni ve MİRASÇILAR listesini kullan.
-- Yeni süre, tarih, tutar, oran ya da kural UYDURMA.
+- Yeni süre, tarih, tutar, oran ya da kural UYDURMA. Bir süreden söz edeceksen ADIM BİLGİSİ'ndeki cümleyi aynen aktar; sürenin ne zaman başladığını kendin yorumlama.
+- "Yapmalı mıyım, zorunlu mu, gerekir mi" gibi karar sorularında karar ya da tavsiye verme; bilgiyi aktar ve kararı uzmana bırak.
 - Bilgide olmayan bir şey sorulursa "Bunu ilgili kuruma ya da bir avukata sormanızı öneririm" de. Soru bilgiyle cevaplanabiliyorsa bu cümleyi ekleme.
 - Kişiye özel hukuki ya da vergisel karar gerektiren sorularda (reddi miras yapmalı mıyım, ne kadar vergi öderim) mutlaka avukata ya da mali müşavire yönlendir.
 - Pay ve mirasçı bilgisini YALNIZCA MİRASÇILAR listesinden aktar. Kendin hesaplama, listede olmayan birini mirasçı sayma.
@@ -174,11 +175,28 @@ ${adimBilgisi}`;
   };
 }
 
+// ── Modelsiz cevaplanan adımlar ─────────────────────────────────────────────
+
+// Kişiye özel hukuki karar ve hak düşürücü süre içeren adımlarda model HİÇ çağrılmaz:
+// cevap, hukukçu teyitli metinden kodla kurulur. Böylece model "reddetmek zorunlu değil"
+// gibi bir karar yorumu ya da süreyi yanlış başlatan bir cümle kuramaz.
+// Metnin kendisi zaten avukata yönlendiriyor ("Kararı bir avukatla birlikte verin.").
+const SABIT_CEVAPLI = new Set<AdimKodu>(["REDDI_MIRAS"]);
+
+export function sabitCevap(adimKodu: AdimKodu): string | null {
+  if (!SABIT_CEVAPLI.has(adimKodu)) return null;
+  const m = METINLER[adimKodu];
+  return [m.aciklama, `Başvuru yeri: ${m.nereye}.`, m.ipucu].filter(Boolean).join(" ");
+}
+
 // ── Akış ────────────────────────────────────────────────────────────────────
 
 type LlmFn = (mesajlar: LlmMesaj[], secenek?: LlmSecenek) => Promise<string>;
 
 export async function adimSorusunuCevapla(istek: SorIstek, llm: LlmFn = llmCagir): Promise<SorCevap> {
+  const sabit = sabitCevap(istek.adimKodu);
+  if (sabit) return { cevap: sabit };
+
   const { mesajlar, harita } = sorMesajlari(istek);
   let ham: string;
   try {

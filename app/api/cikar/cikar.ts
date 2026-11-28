@@ -417,6 +417,55 @@ export function cevaplaraDonustur(m: ModelCikti): Basari | { hata: string } {
   return { cevaplar: c, eksikAlanlar: [...eksik] };
 }
 
+// ── Metinde açıkça geçen çalışma durumu modeli ezer ─────────────────────────
+
+// Model zaman zaman "belediyede işçiydi" metninden "memur" çıkarıyor (belediye → kamu çağrışımı).
+// Metinde tek bir kategori açıkça yazıyorsa kod onu kullanır; birden fazlası geçiyorsa
+// (ör. "işçi emeklisi") modelin cevabına dokunulmaz. Bağ-Kur emeklisi gibi esnaf + emekli → emekli.
+const CALISMA_KELIMELERI: Record<(typeof CALISMA)[number], RegExp | null> = {
+  isci: /(?<!\p{L})(işçi|isci|taşeron)/u,
+  memur: /(?<!\p{L})(memur|kadrolu devlet|devlet memuru)/u,
+  esnaf: /(?<!\p{L})(esnaf|bağ-?kur|dükkan|dükkân|kendi işi)/u,
+  emekli: /(?<!\p{L})emekli(?!li[kğ])/u, // "bireysel emeklilik", "emekliliğine" sayılmaz
+  calismiyor: null,
+};
+
+export function calismaDurumunuDuzelt(m: ModelCikti, metin: string): ModelCikti {
+  const kucuk = metin.toLocaleLowerCase("tr-TR");
+  const bulunan = (Object.keys(CALISMA_KELIMELERI) as (typeof CALISMA)[number][]).filter((k) => {
+    const kalip = CALISMA_KELIMELERI[k];
+    return kalip !== null && kalip.test(kucuk);
+  });
+  let kesin: ModelCikti["calisma"] | null = null;
+  if (bulunan.length === 1) kesin = bulunan[0];
+  else if (bulunan.length === 2 && bulunan.includes("emekli") && bulunan.includes("esnaf")) kesin = "emekli";
+  return kesin && kesin !== m.calisma ? { ...m, calisma: kesin } : m;
+}
+
+// Model "anneannem notere gidemez" cümlesini zaman zaman kaçırıyor; bu alan vekalet adımını
+// belirlediği için metinde açıkça geçiyorsa kod karar verir. Yurt dışı öncelikli (konsolosluk).
+//
+// Ülke adı tam kelime olmalı: önünde harf olmamalı, arkasından yalnızca kesme işareti, boşluk,
+// noktalama ya da cümle sonu gelmeli ("Abdullah", "katarakt" eşleşmez; "ABD'de", "Katar'da" eşleşir).
+const ULKE =
+  /(?<!\p{L})(yurt ?dışı\p{L}*|almanya|hollanda|belçika|fransa|avusturya|isviçre|ingiltere|amerika|abd|kanada|avustralya|rusya|azerbaycan|katar|dubai)(?=['’\s.,;:!?)]|$)/u;
+// Geçmişte kalmış bir durumu anlatan cümle yurt dışı sayılmaz ("Dedem gençken Almanya'da çalışmıştı",
+// "Almanya'da yaşıyordu"). Bugün orada olan kişi ise sayılır ("Abim Almanya'da.", "ABD'de yaşıyor").
+// (Genel "-dı/-di" eki bilerek yok: "şimdi" gibi kelimeleri de yakalar.)
+const GECMIS = /(m[ıiuü]şt[ıiuü]|yordu|gençken|eskiden|bir zamanlar|yıllarca|[dt][ae]yd[ıi]|dönd[üu])/u;
+const YURT_ICI = /(?<!\p{L})(gidemez|gelemez|gidemiyor|gelemiyor|yatalak|yürüyemiyor|evden çıkamıyor|hastanede yatıyor)/u;
+
+function cumleler(metin: string): string[] {
+  return metin.split(/[.!?\n]+/).map((c) => c.trim()).filter(Boolean);
+}
+
+export function gelemeyeniDuzelt(m: ModelCikti, metin: string): ModelCikti {
+  const kucuk = metin.toLocaleLowerCase("tr-TR");
+  const yurtDisi = cumleler(kucuk).some((c) => ULKE.test(c) && !GECMIS.test(c));
+  const kesin = yurtDisi ? "yurt_disi" : YURT_ICI.test(kucuk) ? "yurt_ici" : null;
+  return kesin && kesin !== m.gelemeyenMirasci ? { ...m, gelemeyenMirasci: kesin } : m;
+}
+
 // ── Akış: maskele → model → doğrula → dönüştür ─────────────────────────────
 
 type LlmFn = (mesajlar: LlmMesaj[], secenek?: LlmSecenek) => Promise<string>;
@@ -455,5 +504,5 @@ export async function hikayedenCikar(metin: string, llm: LlmFn = llmCagir): Prom
 
   const cikti = modelCiktisiniDogrula(jsonAyikla(ham));
   if (!cikti) return { hata: "model_gecersiz" };
-  return cevaplaraDonustur(cikti);
+  return cevaplaraDonustur(gelemeyeniDuzelt(calismaDurumunuDuzelt(cikti, yeni), yeni));
 }
