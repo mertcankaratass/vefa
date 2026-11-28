@@ -4,9 +4,15 @@ import { describe, expect, it } from "vitest";
 import {
   calismaDurumunuDuzelt,
   cevaplaraDonustur,
+  cocukSayisiniDuzelt,
+  ebeveyniDuzelt,
+  evdeKalaniDuzelt,
   gelemeyeniDuzelt,
   hikayedenCikar,
   modelCiktisiniDogrula,
+  sozlugeCevir,
+  tasinmaziDuzelt,
+  CIKAR_TALIMATI,
 } from "../app/api/cikar/cikar";
 import { BOS_FORM, formdanCevaplar } from "../lib/agacKur";
 import { listeOlustur } from "../lib/listeOlustur";
@@ -212,6 +218,45 @@ describe("diğer yakınlıklar", () => {
     expect(eksikAlanlar).toContain("kardesler");
   });
 
+  it("gelin/damat: kayınpederim vefat, kayınvalidem, eşim ve kayınbiraderim → eş + iki çocuk, kullanıcı ağaçta değil", () => {
+    const { cevaplar } = donustur({
+      vefatEden: "kayinpederim",
+      kisiler: [
+        { kim: "kayinvalidem", hayatta: true },
+        { kim: "esim", hayatta: true },
+        { kim: "esimin_kardesi", hayatta: true },
+      ],
+    });
+    expect(cevaplar.es).toEqual({ var: true, hayatta: true });
+    expect(cevaplar.cocuklar?.map((k) => k.id)).toEqual(["c1", "c2"]);
+    expect(cevaplar.takipEden).toEqual({ kisiId: null, yakinlik: "diger" });
+  });
+
+  it("halefiyet: vefat etmiş kardeşin iki çocuğu onun yerine ağaca girer, paylar doğru", () => {
+    const { cevaplar } = donustur({
+      vefatEden: "kardesim",
+      es: "yok",
+      cocukSayisi: 0,
+      kisiler: [
+        { kim: "annem", hayatta: true },
+        { kim: "babam", hayatta: false },
+        { kim: "kardesim", hayatta: false, cocukSayisi: 2 },
+      ],
+    });
+    expect(cevaplar.kardesler).toEqual([
+      { id: "k1", hayatta: true, cocuklar: [] }, // kullanıcı
+      { id: "k2", hayatta: false, cocuklar: [{ id: "k2-c1", hayatta: true, cocuklar: [] }, { id: "k2-c2", hayatta: true, cocuklar: [] }] },
+    ]);
+    const liste = listeOlustur(onaylanmis(cevaplar), DEMO);
+    if (liste.mirasciSonucu.durum !== "tamam") throw new Error("karmasik");
+    expect(liste.mirasciSonucu.mirascilar.map((m) => [m.kisiId, `${m.pay.pay}/${m.pay.payda}`])).toEqual([
+      ["anne", "1/2"],
+      ["k1", "1/4"],
+      ["k2-c1", "1/8"],
+      ["k2-c2", "1/8"],
+    ]);
+  });
+
   it("diğer (gelin, arkadaş): kullanıcı ağaçta değil, kisiId null", () => {
     const { cevaplar } = donustur({ vefatEden: "diger", es: "hayatta" });
     expect(cevaplar.takipEden).toEqual({ kisiId: null, yakinlik: "diger" });
@@ -351,6 +396,172 @@ describe("gelemeyeniDuzelt", () => {
       JSON.stringify(ham({ ...KAYA_MODEL, gelemeyenMirasci: "bilinmiyor" })),
     );
     expect("cevaplar" in sonuc && sonuc.cevaplar.gelemeyenMirasci).toBe("yurt_ici");
+  });
+});
+
+describe("ölçüm setinden çıkan düzeltmeler", () => {
+  it("sözlük dışı eş anlamlılar çevrilir: 'Abim' → kardesim, 'Dayım' → dayim, 'kocam' → esim", () => {
+    expect(sozlugeCevir("Abim")).toBe("kardesim");
+    expect(sozlugeCevir("Dayım")).toBe("dayim");
+    expect(sozlugeCevir("kocam")).toBe("esim");
+    expect(sozlugeCevir("kayın biraderim")).toBe("esimin_kardesi");
+    const m = modelCiktisiniDogrula(ham({ vefatEden: "Abim", kisiler: [{ kim: "Ablam", hayatta: true }] }));
+    expect(m?.vefatEden).toBe("kardesim");
+    expect(m?.kisiler[0].kim).toBe("kardesim");
+  });
+
+  it("'3 kardeşiz' kullanıcı dahil toplamdır: model 4 çocuk çıkarsa da 3'e iner", () => {
+    const m = modelCiktisiniDogrula(
+      ham({ vefatEden: "babam", es: "hayatta", kisiler: [{ kim: "annem", hayatta: true }, { kim: "kardesim", hayatta: true, sayi: 3 }] }),
+    )!;
+    const d = cevaplaraDonustur(cocukSayisiniDuzelt(m, "babam gecen hafta oldu. annem yasiyor 3 kardesiz."));
+    if ("hata" in d) throw new Error(d.hata);
+    expect(d.cevaplar.cocuklar?.map((k) => k.id)).toEqual(["c1", "c2", "c3"]);
+  });
+
+  it("model çocuk sayısını düşük söylese de metinde adı geçen kardeş silinmez", () => {
+    const d = donustur({
+      vefatEden: "babam",
+      es: "hayatta",
+      cocukSayisi: 1,
+      kisiler: [{ kim: "annem", hayatta: true }, { kim: "kardesim", hayatta: true }],
+    });
+    expect(d.cevaplar.cocuklar?.map((k) => k.id)).toEqual(["c1", "c2"]);
+  });
+
+  it("kardeş vefatında 'üç kardeştik' çocuk sayısına dokunmaz", () => {
+    const k = modelCiktisiniDogrula(ham({ vefatEden: "kardesim", cocukSayisi: 0 }))!;
+    expect(cocukSayisiniDuzelt(k, "Biz üç kardeştik.").cocukSayisi).toBe(0);
+  });
+
+  // Mert Can'ın bulduğu kenar durumlar
+  it("'Annem tek kardeşini kaybetti': annem hayatta kalır, Cem mirasçı olmaz, vekalet kalır", () => {
+    const metin = "Dayım vefat etti. Annem tek kardeşini kaybetti. Anneannem hayatta, dedem yıllar önce öldü.";
+    const m = modelCiktisiniDogrula(ham(KAYA_MODEL))!;
+    const d = cevaplaraDonustur(ebeveyniDuzelt(m, metin));
+    if ("hata" in d) throw new Error(d.hata);
+    expect(d.cevaplar.kardesler?.[0]).toMatchObject({ id: "k1", hayatta: true });
+    const liste = listeOlustur(onaylanmis(d.cevaplar), DEMO);
+    expect(liste.takipEdenMirasciMi).toBe(false);
+    expect(liste.adimlar.map((a) => a.kod)).toContain("VEKALET");
+  });
+
+  it.each([
+    "Annem üç yıl önce ölmüştü, dayım ve teyzem var.",
+    "Annemi de iki yıl önce kaybettik.",
+    "Rahmetli annem bunu görmedi.",
+    "Annem de geçen yıl vefat etti.",
+    "Annem hayatta değil.",
+  ])("model bilmiyorsa ebeveynin kendi ölümü sayılır: %s", (metin) => {
+    const m = modelCiktisiniDogrula(ham({ vefatEden: "anneannem", kisiler: [{ kim: "annem", hayatta: "bilinmiyor" }] }))!;
+    expect(ebeveyniDuzelt(m, `Anneannem vefat etti. ${metin}`).kisiler.find((k) => k.kim === "annem")?.hayatta).toBe(false);
+  });
+
+  it.each([
+    "Annem tek kardeşini kaybetti.",
+    "Annem dayımın vefat ettiğini duyunca yıkıldı.",
+    "Annemin abisi vefat etti.",
+    "Annem öldüğünü öğrendi.", // Mahmut'un örneği: "öldüğünü" başkasının ölümü
+  ])("başkasının ölümü ebeveyne yazılmaz (model bilmese de): %s", (metin) => {
+    const m = modelCiktisiniDogrula(ham({ vefatEden: "dayim", kisiler: [{ kim: "annem", hayatta: "bilinmiyor" }] }))!;
+    expect(ebeveyniDuzelt(m, `Dayım vefat etti. ${metin}`).kisiler.find((k) => k.kim === "annem")?.hayatta).not.toBe(false);
+  });
+
+  it("modelin kesin cevabı ezilmez: model 'annem hayatta' dediyse ölüm cümlesi olsa da dokunulmaz", () => {
+    const m = modelCiktisiniDogrula(ham({ vefatEden: "anneannem", kisiler: [{ kim: "annem", hayatta: true }] }))!;
+    expect(ebeveyniDuzelt(m, "Anneannem vefat etti. Annem de vefat etti.").kisiler[0].hayatta).toBe(true);
+  });
+
+  it("'Üç kardeştik, ablam vefat etti': vefat eden abla toplamdan düşülür, hayali 4. çocuk yok, paylar 1/3 değil eş+2", () => {
+    const m = modelCiktisiniDogrula(
+      ham({
+        vefatEden: "babam",
+        es: "vefat",
+        kisiler: [{ kim: "kardesim", hayatta: true }, { kim: "kardesim", hayatta: false }],
+      }),
+    )!;
+    const d = cevaplaraDonustur(cocukSayisiniDuzelt(m, "Babam vefat etti. Üç kardeştik, ablam geçen yıl vefat etti."));
+    if ("hata" in d) throw new Error(d.hata);
+    expect(d.cevaplar.cocuklar?.map((k) => k.hayatta)).toEqual([true, true, false]);
+    const liste = listeOlustur(onaylanmis(d.cevaplar), DEMO);
+    if (liste.mirasciSonucu.durum !== "tamam") throw new Error("karmasik");
+    expect(liste.mirasciSonucu.mirascilar.map((x) => `${x.pay.pay}/${x.pay.payda}`)).toEqual(["1/2", "1/2"]);
+  });
+
+  it("'Benim tek çocuğum üniversitede': kullanıcının kardeşleri silinmez", () => {
+    const m = modelCiktisiniDogrula(
+      ham({ vefatEden: "babam", es: "hayatta", cocukSayisi: 3, kisiler: [{ kim: "kardesim", hayatta: true, sayi: 2 }] }),
+    )!;
+    const duz = cocukSayisiniDuzelt(m, "İki kardeşim var. Benim tek çocuğum üniversitede. Babam vefat etti.");
+    const d = cevaplaraDonustur(duz);
+    if ("hata" in d) throw new Error(d.hata);
+    expect(d.cevaplar.cocuklar).toHaveLength(3);
+  });
+
+  it.each([
+    [KAYA_HIKAYE, true],
+    ["Annem evde kalıyor.", true],
+    ["Annem evde yaşamaya devam ediyor.", true],
+    ["Amcam kendi evinde tek başına yaşıyordu.", false],
+    ["Annemin bir evi var, şimdi boş.", false],
+    ["Babam vefat etti.", "bilinmiyor"],
+  ])("evde kalan, model bilmiyorsa metinden: %s → %s", (metin, beklenen) => {
+    const m = modelCiktisiniDogrula(ham({ vefatEden: "dayim" }))!;
+    expect(evdeKalaniDuzelt(m, metin as string).evdeKalanVar).toBe(beklenen);
+  });
+
+  it("evde kalan: modelin kesin cevabına dokunulmaz", () => {
+    const m = modelCiktisiniDogrula(ham({ vefatEden: "dayim", evdeKalanVar: false }))!;
+    expect(evdeKalaniDuzelt(m, KAYA_HIKAYE).evdeKalanVar).toBe(false);
+  });
+
+  it.each([
+    ["Köyde iki arsası vardı.", true],
+    ["Babamın tarlası var.", true],
+    ["Tapusu babamın üzerine.", true],
+    ["Arsası yoktu.", "bilinmiyor"], // Mahmut'un örneği: olumsuz
+    ["Tarlayı yıllar önce sattı.", "bilinmiyor"],
+    ["Kendi dükkanı vardı.", "bilinmiyor"], // dükkân kiralık olabilir; model karar verir
+    ["Arabası vardı.", "bilinmiyor"],
+  ])("model bilmiyorsa taşınmaz metinden: %s → ev %s", (metin, beklenen) => {
+    const m = modelCiktisiniDogrula(ham({ vefatEden: "babam", ev: "bilinmiyor" }))!;
+    expect(tasinmaziDuzelt(m, metin as string).ev).toBe(beklenen);
+  });
+
+  it("taşınmaz: modelin kesin cevabı ezilmez", () => {
+    const m = modelCiktisiniDogrula(ham({ vefatEden: "babam", ev: false }))!;
+    expect(tasinmaziDuzelt(m, "Köyde iki arsası vardı.").ev).toBe(false);
+  });
+
+  it("talimat: arsa/tarla taşınmazdır, üniversitedeki 20 yaşındaki çocuk yetim aylığına girer", () => {
+    expect(CIKAR_TALIMATI).toContain("köyde iki arsası vardı");
+    expect(CIKAR_TALIMATI).toContain("20 yaşında, üniversitede okuyor");
+  });
+
+  it("'ağabeyim', 'kayınbabam' sözlüğe çevrilir", () => {
+    expect(sozlugeCevir("Ağabeyim")).toBe("kardesim");
+    expect(sozlugeCevir("kayınbabam")).toBe("kayinpederim");
+  });
+
+  it("torun: 'Annem üç yıl önce ölmüştü' → ebeveyn vefat etmiş, kullanıcı mirasçı", () => {
+    const m = modelCiktisiniDogrula(
+      ham({ vefatEden: "anneannem", kisiler: [{ kim: "dedem", hayatta: true }, { kim: "annem", hayatta: "bilinmiyor" }, { kim: "dayim", hayatta: true }] }),
+    )!;
+    const d = cevaplaraDonustur(ebeveyniDuzelt(m, "Anneannem vefat etti. Annem üç yıl önce ölmüştü, dayım var."));
+    if ("hata" in d) throw new Error(d.hata);
+    expect(d.cevaplar.cocuklar?.[0]).toMatchObject({ id: "c1", hayatta: false });
+  });
+
+  it("yeğen: ölüm cümlesi başka kişiye aitse ebeveyne dokunmaz (Kaya)", () => {
+    const m = modelCiktisiniDogrula(ham(KAYA_MODEL))!;
+    expect(ebeveyniDuzelt(m, KAYA_HIKAYE).kisiler.find((k) => k.kim === "annem")?.hayatta).toBe(true);
+  });
+
+  it("geçersiz JSON'da bir kez daha dener", async () => {
+    let n = 0;
+    const sonuc = await hikayedenCikar(KAYA_HIKAYE, async () => (++n === 1 ? "bozuk" : JSON.stringify(ham(KAYA_MODEL))));
+    expect(n).toBe(2);
+    expect("cevaplar" in sonuc).toBe(true);
   });
 });
 

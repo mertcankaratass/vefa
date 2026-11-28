@@ -48,10 +48,15 @@ describe("llmCagir", () => {
     expect(cagrilar.map((c) => c.model)).toEqual(["openai/gpt-oss-120b", "openai/gpt-oss-20b"]);
   });
 
-  it("sunucu hatasında da yedeğe geçer; ikisi de düşerse son hatayı fırlatır", async () => {
-    sahteFetch([500, 429]);
+  it("sunucu hatasında da yedeğe geçer; hepsi düşerse son hatayı fırlatır", async () => {
+    sahteFetch([500, 429, 429]);
     await expect(llmCagir(mesaj)).rejects.toMatchObject({ tur: "kota" });
-    expect(cagrilar).toHaveLength(2);
+    expect(cagrilar.map((c) => c.model)).toEqual(["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]);
+  });
+
+  it("ilk iki model günlük kotaya takılırsa üçüncü model cevap verir", async () => {
+    sahteFetch([429, 429, "üçüncüden"]);
+    expect(await llmCagir(mesaj)).toBe("üçüncüden");
   });
 
   it("yetki hatasında yedek denenmez (anahtar yedekle de düzelmez)", async () => {
@@ -74,9 +79,30 @@ describe("llmCagir", () => {
     expect(cagrilar.map((c) => c.model)).toEqual(["qwen/qwen3.8-27b"]);
   });
 
+  it("<think> etiketi cevaptan temizlenir; yalnızca düşünce varsa boş cevap sayılır", async () => {
+    sahteFetch(['<think>kullanıcı dayısını anlatıyor...</think>\n{"vefatEden":"dayim"}']);
+    expect(await llmCagir(mesaj)).toBe('{"vefatEden":"dayim"}');
+    sahteFetch(["<think>sadece düşünce</think>", "<think>yine</think>", "<think>yine</think>"]);
+    await expect(llmCagir(mesaj)).rejects.toMatchObject({ tur: "bos_cevap" });
+  });
+
+  it("qwen modeline düşünceyi gizleme parametresi gider", async () => {
+    vi.stubEnv("LLM_MODEL", "qwen/qwen3.8-27b");
+    let govde: Record<string, unknown> = {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_u: string, init: { body: string }) => {
+        govde = JSON.parse(init.body);
+        return new Response(JSON.stringify({ choices: [{ message: { content: "tamam" } }] }), { status: 200 });
+      }),
+    );
+    await llmCagir(mesaj);
+    expect(govde.reasoning_format).toBe("hidden");
+  });
+
   it("hata logunda yalnızca tür var, içerik yok", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    sahteFetch([429, 429]);
+    sahteFetch([429, 429, 429]);
     await expect(llmCagir([{ role: "user", content: "GİZLİ_METİN" }])).rejects.toBeInstanceOf(LlmHatasi);
     const yazilan = log.mock.calls.flat().join(" ");
     expect(yazilan).toContain("llm: kota");
