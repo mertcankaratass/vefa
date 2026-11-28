@@ -61,6 +61,13 @@ describe("maskele", () => {
     expect([...harita.values()]).toEqual(["Fatma Hanım"]);
   });
 
+  it("mevcut haritayla numaralandırmaya devam eder, bilinen ismi yeniden kullanır", () => {
+    const harita = new Map([["[KİŞİ_1]", "Fatma Hanım"]]);
+    const { yeni } = maskele("Fatma Hanım ile Ayten Hanım konuştu.", harita);
+    expect(yeni).toBe("[KİŞİ_1] ile [KİŞİ_2] konuştu.");
+    expect(harita.get("[KİŞİ_2]")).toBe("Ayten Hanım");
+  });
+
   it("isim yoksa boş harita döner ve metin aynı kalır", () => {
     expect(maskele("")).toEqual({ yeni: "", harita: new Map() });
   });
